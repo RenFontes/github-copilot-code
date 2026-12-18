@@ -103,7 +103,7 @@ pub fn unwind_check_if_asked() {
     std::process::exit(if caught && alone && dropped == 34 { 0 } else { 1 });
 }
 
-/// Window title (`"OpenCode"` on stable, `"OpenCode Dev"` on dev/local, or `OPENCODE_RUNE_WINDOW_TITLE`).
+/// Window title (`"GitHub Copilot Code"` on stable, `"GitHub Copilot Code Dev"` on dev/local, or `OPENCODE_RUNE_WINDOW_TITLE`).
 pub fn window_title() -> &'static str {
     #[cfg(not(target_arch = "wasm32"))]
     let fallback = win_install::default_name(option_env!("OPENCODE_RUNE_BUILD_CHANNEL"));

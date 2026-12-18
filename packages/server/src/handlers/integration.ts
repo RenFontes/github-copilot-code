@@ -62,7 +62,9 @@ export const IntegrationHandler = HttpApiBuilder.group(Api, "server.integration"
                 Effect.map((integrations) =>
                   integrations.filter(
                     (integration) =>
-                      isMcp(integration) ||
+                      // GitHub Copilot Code only offers the GitHub Copilot provider connection;
+                      // MCP sign-ins stay available for MCP servers.
+                      (isMcp(integration) || integration.id === "github-copilot") &&
                       ManagedPolicy.decision(current, "integration.connect", integration.id) !== "deny",
                   ),
                 ),

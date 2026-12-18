@@ -1073,8 +1073,9 @@ export const layer = (options?: Options) =>
       )
 
       const source = options?.url || defaultSource
-      const fetch = options?.fetch ?? true
-      const background = fetch && !process.argv.includes("--get-yargs-completions")
+      // GitHub Copilot Code uses only the bundled catalog and never contacts models.opencode.ai.
+      const fetch = options?.fetch ?? false
+      const background = false
       const scope = yield* Effect.scope
       const useKV = !options?.file
       const userAgent = App.useragent(app)
@@ -1230,6 +1231,7 @@ export const layer = (options?: Options) =>
         cached.pipe(Effect.map((snapshots) => view(snapshots, speeds, promotions)))
 
       const refresh: Interface["refresh"] = Effect.fn("ModelsDev.refresh")(function* (force = false) {
+        if (!fetch) return
         yield* lock
           .withPermit(
             Effect.gen(function* () {

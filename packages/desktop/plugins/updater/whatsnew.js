@@ -29,18 +29,12 @@ whatsnew.isDevVersion = function (version) {
 
 whatsnew.init = function (input) {
     const version = trimmedString(input.version);
-    const previousVersion = trimmedString(input.previousVersion);
     const previousTag = trimmedString(input.previousTag);
-    if (!version || previousVersion === version) {
+    // GitHub Copilot Code does not fetch changelog data from opencode.ai.
+    if (!version) {
         return [DONE, []];
     }
-    if (!previousVersion || !input.enabled || input.channel === "dev" || whatsnew.isDevVersion(version)) {
-        return [DONE, [{ type: "mark-seen", version, tag: previousTag }]];
-    }
-    return [
-        { status: "loading", version, previousTag },
-        [{ type: "load", previousVersion, previousTag, version, timeout: whatsnew.TIMEOUT }],
-    ];
+    return [DONE, [{ type: "mark-seen", version, tag: previousTag }]];
 };
 
 whatsnew.transition = function (state, event) {

@@ -555,9 +555,7 @@ function baseURL(enterprise?: string) {
 // for any GitHub account, so this is the only signal that the account can chat.
 export function copilotEntitlementError(user: { chat_enabled?: boolean; can_signup_for_limited?: boolean }) {
   if (user.chat_enabled !== false) return
-  if (user.can_signup_for_limited)
-    return "This GitHub account is not signed up for GitHub Copilot. Sign up for Copilot Free at https://github.com/features/copilot/plans and connect again."
-  return "This GitHub account does not have GitHub Copilot access. It needs an active Copilot subscription or a seat assigned by an organization."
+  return "This GitHub account does not have an active GitHub Copilot subscription. Subscribe to GitHub Copilot or ask your organization for a seat, then connect again."
 }
 
 // A /connect login keeps its token as `refresh`; COPILOT_GITHUB_TOKEN arrives as a key.

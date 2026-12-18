@@ -161,6 +161,7 @@ function configuredProviders(entries: readonly Entry[]) {
   return entries
     .filter((entry): entry is Document => entry.type === "document" && !(entry instanceof ConfigIntegration.Document))
     .flatMap((file) => Object.entries(file.info.providers ?? {}))
+    .filter(([id]) => Provider.allowed(id))
 }
 
 /**

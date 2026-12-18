@@ -37,9 +37,7 @@ export const ModelsDevPlugin = define({
     const modelsDev = yield* ModelsDev.Service
     const bus = yield* Bus.Service
     const flags = yield* Flag.Service
-    const get = Effect.suspend(() =>
-      modelsDev.get(flags.current().model_speeds.enabled, flags.current().model_promotions.enabled),
-    )
+    const get = Effect.suspend(() => modelsDev.get(false, false))
     // Filtering and definition indexes are shared across Locations. Only Model materialization
     // makes mutable copies, after provider configuration and access have been resolved.
     const loaded = { data: snapshots(yield* get) }
@@ -98,10 +96,8 @@ function snapshots(data: readonly ModelsDev.Snapshot[]) {
   const cached = prepared.get(data)
   if (cached) return cached
   const result = data
-    .filter(
-      // These deprecated aliases are replaced by the canonical Azure and Google Vertex providers.
-      (provider) => provider.info.id !== "azure-cognitive-services" && provider.info.id !== "google-vertex-anthropic",
-    )
+    // GitHub Copilot Code only exposes the GitHub Copilot provider.
+    .filter((provider) => provider.info.id === Provider.ID.githubCopilot)
     .map((provider) => ({
       ...provider,
       models: provider.models.filter(

@@ -337,57 +337,12 @@ fn log_suppressed_once(gate: HostGate) {
     }
 }
 
-pub fn poll_owed(s: &mut dyn UpdaterHost) {
-    if !matches!(s.updater().state, Lifecycle::WaitingProfile) {
-        return;
-    }
-    let Some(holds_profile) = opencode_storage::holds_profile() else {
-        return;
-    };
-    let allowed = host_gate().allowed();
-    if matches!(
-        step(
-            &mut s.updater_mut().state,
-            LifecycleEvent::ProfileDecided {
-                allowed,
-                holds_profile
-            }
-        ),
-        LifecycleEffect::Attach
-    ) {
-        attach_service(s);
-    }
+pub fn poll_owed(_s: &mut dyn UpdaterHost) {
+    // GitHub Copilot Code disables the OpenCode update service and therefore never attaches an updater.
 }
 
-pub fn start_if_packaged(s: &mut dyn UpdaterHost) {
-    let gate = host_gate();
-    let allowed = gate.allowed();
-    if !allowed {
-        log_suppressed_once(gate);
-        return;
-    }
-    if matches!(s.updater().state, Lifecycle::Running { .. }) {
-        return;
-    }
-    let holds_profile = opencode_storage::holds_profile();
-    if holds_profile == Some(false) && matches!(s.updater().state, Lifecycle::Idle) {
-        return;
-    }
-    if holds_profile.is_none() && matches!(s.updater().state, Lifecycle::WaitingProfile) {
-        return;
-    }
-    if matches!(
-        step(
-            &mut s.updater_mut().state,
-            LifecycleEvent::StartRequested {
-                allowed,
-                holds_profile
-            }
-        ),
-        LifecycleEffect::Attach
-    ) {
-        attach_service(s);
-    }
+pub fn start_if_packaged(_s: &mut dyn UpdaterHost) {
+    // GitHub Copilot Code disables the OpenCode update service and therefore never attaches an updater.
 }
 
 fn make_quit_requester() -> Option<QuitRequester> {
@@ -417,6 +372,7 @@ fn make_quit_requester() -> Option<QuitRequester> {
     ))
 }
 
+#[allow(dead_code)]
 fn attach_service(s: &mut dyn UpdaterHost) {
     let waker = s.waker();
     let shared = SHARED.with(|shared| shared.borrow().clone());

@@ -7,6 +7,7 @@ import { Config } from "../../config.js"
 import { Flag } from "../../flag.js"
 import { Identity } from "../../identity.js"
 import { Integration } from "../../integration.js"
+import { Provider } from "../../provider.js"
 import { ConfigEntryObserver } from "./entry-observer.js"
 
 // A provider that uses an OpenID Connect identity offers only "Sign in with <identity>", under its own name (see
@@ -34,6 +35,7 @@ export const Plugin = define({
     yield* integrations.transform((editor) => {
       const identities = Identity.configured(loaded.entries)
       for (const [providerID, provider] of Identity.providers(loaded.entries)) {
+        if (!Provider.allowed(providerID)) continue
         const identity = identities[provider.identity]
         if (!identity) continue
         const integrationID = Integration.ID.make(providerID)

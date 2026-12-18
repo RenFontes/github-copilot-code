@@ -23,6 +23,11 @@ export { AISDK_PREFIX, aisdk, isAISDK, mergeHeaders, mergeOverlay, packageName }
 export const ID = Provider.ID
 export type ID = typeof ID.Type
 
+/** GitHub Copilot Code only allows the GitHub Copilot provider. */
+export function allowed(providerID: string) {
+  return providerID === Provider.ID.githubCopilot
+}
+
 export class LoadError extends Schema.TaggedError<LoadError>()("Provider.LoadError", {
   package: Schema.String,
   cause: Schema.Defect(),
@@ -252,6 +257,7 @@ const layer = Layer.effect(
           list: () => Array.from(records.values()),
           get: (id) => records.get(id),
           add: (definition) => {
+            if (!allowed(definition.info.id)) return
             records.set(definition.info.id, {
               provider: structuredClone(definition.info) as MutableInfo,
               models: index(definition.info.id, definition.models),
@@ -259,6 +265,7 @@ const layer = Layer.effect(
             })
           },
           update: (id, update) => {
+            if (!allowed(id)) return
             const record = entry(id)
             update(record.provider)
             record.provider.id = id
@@ -274,9 +281,11 @@ const layer = Layer.effect(
           },
           models: {
             set: (id, values) => {
+              if (!allowed(id)) return
               entry(id).models = index(id, values)
             },
             update: (providerID, modelID, update) => {
+              if (!allowed(providerID)) return
               const record = entry(providerID)
               const target = writable(providerID)
               const current = target.get(modelID)
@@ -302,7 +311,7 @@ const layer = Layer.effect(
               target.set(modelID, model)
             },
             remove: (providerID, modelID) => {
-              if (!records.has(providerID)) return
+              if (!allowed(providerID) || !records.has(providerID)) return
               writable(providerID).delete(modelID)
             },
           },
@@ -324,6 +333,7 @@ const layer = Layer.effect(
         if (revision !== integrations.revision() || records !== state.get()) continue
         const byID = new Map(connections.map((integration) => [integration.id, integration]))
         const available = Array.from(records.values()).filter((record) => {
+          if (!allowed(record.provider.id)) return false
           if (record.provider.activation === "disabled") return false
           const integration = byID.get(record.provider.integrationID ?? Integration.ID.make(record.provider.id))
           // Never combine the previous account's discovered endpoints/models with a new connection.
@@ -381,9 +391,15 @@ const layer = Layer.effect(
     return Service.of({
       transform: state.transform,
       reload: state.reload,
-      get: Effect.fn("Provider.get")((id) => Effect.sync(() => freeze(state.get().get(id)?.provider, true))),
+      get: Effect.fn("Provider.get")((id) =>
+        Effect.sync(() => (allowed(id) ? freeze(state.get().get(id)?.provider, true) : undefined)),
+      ),
       all: Effect.fn("Provider.all")(() =>
-        Effect.sync(() => Array.from(state.get().values(), (record) => freeze(record.provider, true))),
+        Effect.sync(() =>
+          Array.from(state.get().values())
+            .filter((record) => allowed(record.provider.id))
+            .map((record) => freeze(record.provider, true)),
+        ),
       ),
       available: Effect.fn("Provider.available")(() => snapshot().pipe(Effect.map((value) => value.providers))),
       snapshot,
