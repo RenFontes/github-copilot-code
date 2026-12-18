@@ -284,24 +284,6 @@ fn is_opencode_host(_host: &str) -> bool {
     false
 }
 
-/// Percent-encodes a single URI path segment matching JavaScript's `encodeURIComponent`.
-fn encode_uri_component(s: &str) -> String {
-    const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        let unreserved = b.is_ascii_alphanumeric()
-            || matches!(b, b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')');
-        if unreserved {
-            out.push(b as char);
-        } else {
-            out.push('%');
-            out.push(HEX[(b >> 4) as usize] as char);
-            out.push(HEX[(b & 0x0f) as usize] as char);
-        }
-    }
-    out
-}
-
 /// Parses an ISO-8601 date (`YYYY-MM-DD`) or timestamp
 /// (`YYYY-MM-DDTHH:MM:SS(.fff)?(Z|±HH:MM|±HHMM)`) into epoch ms.
 pub fn parse_iso_ms(t: &str) -> Option<i64> {

@@ -8,7 +8,6 @@
 //! - `packages/app/src/new-session/wordmark.tsx` (exact 8-path `234×42` outline geometry + `fitStage` pitch grid)
 
 use std::cell::Cell;
-use std::sync::OnceLock;
 use std::time::Duration;
 
 use opencode_kernel::Slot;

@@ -460,6 +460,17 @@ const signIns: ReadonlyArray<{
       }),
   },
   {
+    name: "uses dynamic registration even when a server advertises Client ID Metadata Documents",
+    server: {
+      metadata: { client_id_metadata_document_supported: true, token_endpoint_auth_methods_supported: ["none"] },
+    },
+    run: (server) =>
+      Effect.gen(function* () {
+        const { sent } = yield* signIn(server.url)
+        expect(sent.searchParams.get("client_id")).toBe("registered")
+      }),
+  },
+  {
     name: "registers dynamically with a server that takes no public clients, redeeming with the redirect the browser used",
     server: {
       metadata: {

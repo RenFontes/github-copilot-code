@@ -35,7 +35,7 @@ fn open(s: &mut App, _: &mut Play<App>) {
     s.finish_stream();
     let id = sid(s);    s.running.insert(id);
     set_step(s, 2);
-    crate::pill_menu::open(s, crate::pill_menu::PillMenu::Todos);
+    crate::pill_menu::set(s, crate::pill_menu::PillMenu::Todos, true);
 }
 
 /// The plan with the first `step` todos done (the changelog cancelled once it's reached) and the

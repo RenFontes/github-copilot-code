@@ -28,7 +28,6 @@ pub(crate) enum PromptOrigin<'a> {
     Editor,
     // The editor may have moved while the session opened or choices loaded.
     Deferred,
-    Dictation(Option<&'a str>),
     Comment(Option<&'a str>),
 }
 
@@ -36,7 +35,7 @@ impl<'a> PromptOrigin<'a> {
     fn launch_from(self) -> Option<&'a str> {
         match self {
             Self::Editor | Self::Deferred => None,
-            Self::Dictation(key) | Self::Comment(key) => key,
+            Self::Comment(key) => key,
         }
     }
 }

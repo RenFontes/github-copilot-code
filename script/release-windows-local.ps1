@@ -55,6 +55,12 @@ if (-not (Get-Command bun -ErrorAction SilentlyContinue)) { throw "bun is not on
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { throw "cargo is not on PATH" }
 if (-not $NoUpload -and -not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "gh is not on PATH" }
 
+if (-not $SkipCli -or -not $SkipDesktop) {
+    Write-Host "`n[0/5] Running unit tests and debug desktop launch smoke test..."
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "script\test-windows-local.ps1") -BuildRoot $BuildRoot
+    if ($LASTEXITCODE -ne 0) { throw "Windows local test gate failed" }
+}
+
 $env:OPENCODE_VERSION = $version
 $env:OPENCODE_CHANNEL = "latest"
 $env:OPENCODE_TARGET = "windows-x64-baseline"

@@ -287,16 +287,8 @@ fn composer_attachments_stamp(s: &App, session_id: Option<&str>) -> u64 {
     h.finish()
 }
 
-pub(super) fn dictation_stamp(s: &App) -> u64 {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        s.kernel.slots.version(&crate::dictation::DICTATION)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = s;
-        0
-    }
+pub(super) fn dictation_stamp(_: &App) -> u64 {
+    0
 }
 
 /// Precomputed dock inputs threaded from [`composer_dock_hash`] into [`composer_dock_with`] so

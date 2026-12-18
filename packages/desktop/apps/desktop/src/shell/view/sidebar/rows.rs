@@ -24,10 +24,6 @@ impl TopAnchor {
         *self = next;
         true
     }
-
-    pub(crate) const fn is_pinned_top(self) -> bool {
-        matches!(self, Self::PinnedTop)
-    }
 }
 
 #[derive(Default)]
@@ -51,23 +47,3 @@ pub(crate) fn start_at_top(s: &mut App, tx: &mut Tx) {
     s.kernel.slots.get_mut(&SIDEBAR_TOP_ANCHORS).nav_sessions.step(true);
     tx.scroll_to_instant(navigation::list::SCROLL_KEY, 0.0, 0.0);
 }
-
-/// Binds `viewport` to its [`TopAnchor`] slot before `Scroller::hidden` / `Scroller::build`:
-/// disables scroll anchoring while `PinnedTop` (`scrollY <= 0.5`) and re-enables it once `Free`,
-/// touching `get_mut` only on `PinnedTop <-> Free` threshold crossings.
-pub(crate) fn bind_top_anchor(
-    s: &App,
-    viewport: El,
-    lens_get: fn(&SidebarTopAnchors) -> TopAnchor,
-    lens_mut: fn(&mut SidebarTopAnchors) -> &mut TopAnchor,
-) -> El {
-    let state = lens_get(s.kernel.slots.get(&SIDEBAR_TOP_ANCHORS));
-    let viewport = viewport.on_near_top_if(0.5, move |s: &mut App, near_top| {
-        if lens_get(s.kernel.slots.untracked(&SIDEBAR_TOP_ANCHORS)).is_pinned_top() == near_top {
-            return false;
-        }
-        lens_mut(s.kernel.slots.get_mut(&SIDEBAR_TOP_ANCHORS)).step(near_top)
-    });
-    if state.is_pinned_top() { viewport.no_scroll_anchor() } else { viewport }
-}
-

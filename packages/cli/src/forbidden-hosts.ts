@@ -18,9 +18,11 @@ export function forbiddenHost(value: string | URL): string | undefined {
   if (FORBIDDEN_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`))) return host
 }
 
-export function blockForbiddenHosts() {
+export function blockForbiddenHosts(): () => void {
   const originalFetch = globalThis.fetch
-  if (typeof originalFetch !== "function" || (originalFetch as { __gcoGuarded?: boolean }).__gcoGuarded) return
+  if (typeof originalFetch !== "function" || (originalFetch as { __gcoGuarded?: boolean }).__gcoGuarded) {
+    return () => {}
+  }
   const guarded = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const raw =
       typeof input === "string" || input instanceof URL
@@ -38,4 +40,7 @@ export function blockForbiddenHosts() {
   }) as typeof fetch & { __gcoGuarded?: boolean }
   guarded.__gcoGuarded = true
   globalThis.fetch = guarded
+  return () => {
+    if (globalThis.fetch === guarded) globalThis.fetch = originalFetch
+  }
 }

@@ -149,6 +149,7 @@ pub enum SlashRun {
     /// Executed synchronously without declining or failing.
     Ran,
     /// Queued on `wasm32` while the owning plugin finishes loading.
+    #[cfg(target_arch = "wasm32")]
     Queued,
     /// Matched an offered command, but synchronous execution declined or failed.
     Failed,
@@ -159,7 +160,15 @@ pub enum SlashRun {
 /// Runs plugin command `id` with `input`; false when there is none, it is off, or it declined
 /// or failed synchronously.
 pub fn run(app: &mut App, id: &str, input: Option<&str>, tx: &mut Tx) -> bool {
-    matches!(run_with_on_ran(app, id, input, None, tx, None), SlashRun::Ran | SlashRun::Queued)
+    let outcome = run_with_on_ran(app, id, input, None, tx, None);
+    #[cfg(target_arch = "wasm32")]
+    {
+        matches!(outcome, SlashRun::Ran | SlashRun::Queued)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        matches!(outcome, SlashRun::Ran)
+    }
 }
 
 /// Runs plugin command `id` with `input`, returning the exact [`SlashRun`] outcome and invoking

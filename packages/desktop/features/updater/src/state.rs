@@ -98,7 +98,6 @@ pub(crate) fn view_state(
 pub(crate) enum Lifecycle {
     #[default]
     Idle,
-    WaitingProfile,
     Running {
         service: Rc<RefCell<UpdaterService>>,
         seen: u64,
@@ -107,14 +106,6 @@ pub(crate) enum Lifecycle {
 }
 
 pub(crate) enum LifecycleEvent {
-    StartRequested {
-        allowed: bool,
-        holds_profile: Option<bool>,
-    },
-    ProfileDecided {
-        allowed: bool,
-        holds_profile: bool,
-    },
     Attached {
         service: Rc<RefCell<UpdaterService>>,
         seen: u64,
@@ -126,44 +117,11 @@ pub(crate) enum LifecycleEvent {
 
 pub(crate) enum LifecycleEffect {
     None,
-    Attach,
     Detach(Rc<RefCell<UpdaterService>>),
 }
 
 pub(crate) fn step(state: &mut Lifecycle, event: LifecycleEvent) -> LifecycleEffect {
     match (std::mem::replace(state, Lifecycle::Idle), event) {
-        (
-            Lifecycle::Idle | Lifecycle::WaitingProfile,
-            LifecycleEvent::StartRequested {
-                allowed: true,
-                holds_profile: Some(true),
-            },
-        ) => LifecycleEffect::Attach,
-        (
-            Lifecycle::Idle | Lifecycle::WaitingProfile,
-            LifecycleEvent::StartRequested {
-                allowed: true,
-                holds_profile: None,
-            },
-        ) => {
-            *state = Lifecycle::WaitingProfile;
-            LifecycleEffect::None
-        }
-        (
-            Lifecycle::WaitingProfile,
-            LifecycleEvent::StartRequested {
-                holds_profile: Some(false),
-                ..
-            },
-        ) => LifecycleEffect::None,
-        (
-            Lifecycle::WaitingProfile,
-            LifecycleEvent::ProfileDecided {
-                allowed: true,
-                holds_profile: true,
-            },
-        ) => LifecycleEffect::Attach,
-        (Lifecycle::WaitingProfile, LifecycleEvent::ProfileDecided { .. }) => LifecycleEffect::None,
         (
             Lifecycle::Idle,
             LifecycleEvent::Attached {
@@ -197,7 +155,6 @@ pub(crate) fn step(state: &mut Lifecycle, event: LifecycleEvent) -> LifecycleEff
         (Lifecycle::Running { service, .. }, LifecycleEvent::Closing) => {
             LifecycleEffect::Detach(service)
         }
-        (Lifecycle::WaitingProfile, LifecycleEvent::Closing) => LifecycleEffect::None,
         (prev, _) => {
             *state = prev;
             LifecycleEffect::None

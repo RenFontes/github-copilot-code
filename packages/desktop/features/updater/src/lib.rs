@@ -1,6 +1,6 @@
 //! Thin OpenCode desktop updater host adapter over `rune-update`.
 //!
-//! Keeps OpenCode's per-window `Lifecycle::WaitingProfile` lease gate, `QuitRequester`
+//! Keeps the per-window updater lifecycle bridge, `QuitRequester`
 //! integration (`AppHandle::request_quit_then(QuitReason::Update, ...)`), distinct
 //! `handoff_quit()` vs `installs_on_quit()` teardown latches, and dormant-VM-safe `revision()`
 //! vs `progress_revision()` separation in `#![forbid(unsafe_code)]` Rust.

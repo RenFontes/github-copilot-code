@@ -72,7 +72,7 @@ impl Updater {
     pub(crate) fn service_ref(&self) -> Option<&Rc<RefCell<UpdaterService>>> {
         match &self.state {
             Lifecycle::Running { service, .. } => Some(service),
-            Lifecycle::Idle | Lifecycle::WaitingProfile => None,
+            Lifecycle::Idle => None,
         }
     }
 
@@ -273,7 +273,6 @@ pub fn diagnostic_snapshot(s: &dyn UpdaterHost) -> DiagnosticSnapshot {
         } else {
             match s.updater().state {
                 Lifecycle::Idle => "unstarted",
-                Lifecycle::WaitingProfile => "waiting_profile",
                 Lifecycle::Running { .. } => "starting",
             }
         },
@@ -317,24 +316,6 @@ pub(crate) fn disabled_view() -> StateView {
         HostGate::Policy(Decision::HarnessWindowSuppressed | Decision::ScratchRootSuppressed)
     );
     StateView::plain("disabled", isolated.then(|| ISOLATED.to_owned()))
-}
-
-fn log_suppressed_once(gate: HostGate) {
-    static LOGGED: AtomicBool = AtomicBool::new(false);
-    let reason = match gate {
-        HostGate::Policy(Decision::HarnessWindowSuppressed) => {
-            "harness window (--harness-writes + RUNE_DIRS_ROOT); set OPENCODE_RUNE_ALLOW_HARNESS_UPDATES=1 or debug OPENCODE_RUNE_UPDATE_FEED to opt in"
-        }
-        HostGate::Policy(Decision::ScratchRootSuppressed) => {
-            "scratch root (RUNE_DIRS_ROOT); set OPENCODE_RUNE_ALLOW_HARNESS_UPDATES=1 or debug OPENCODE_RUNE_UPDATE_FEED to opt in"
-        }
-        HostGate::PackageManaged => "package-managed install (Nix)",
-        HostGate::EnvDisabled => "disabled via OPENCODE_DISABLE_AUTOUPDATE",
-        HostGate::Policy(_) => return,
-    };
-    if !LOGGED.swap(true, Ordering::Relaxed) {
-        opencode_kernel::diag_eprintln!("updater: off ({reason})");
-    }
 }
 
 pub fn poll_owed(_s: &mut dyn UpdaterHost) {
