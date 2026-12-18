@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use opencode_kit::client::Server;
-use opencode_kit::integration::{AttemptStatus, Method, MethodKind};
+use opencode_kit::integration::{AttemptStatus, Integration, MethodKind};
 use opencode_kit::servers::ServerKey;
 use rune::Tx;
 use rune::machine::Attempt;
@@ -20,6 +20,9 @@ use crate::ConnectHost;
 
 /// How long the Console's workspace providers may take to show after a sign-in.
 const CONSOLE_SETTLE_TRIES: u32 = 20;
+/// Integration registration happens when a cold Location's plugins finish activating. Retry the
+/// single-integration read before reporting failure instead of inventing a sign-in method.
+const INTEGRATION_LOAD_ATTEMPTS: u32 = 6;
 
 /// A background server request, timer, or next-poll deferred reply scheduled by the host.
 #[derive(Clone, Debug)]
@@ -258,12 +261,13 @@ pub async fn execute_request(srv: &Server, request: ConnectRequest) -> ConnectRe
         }
         ConnectRequest::PickerRead { generation, list, dir, read } => picker_reads::execute(srv, generation, list, dir, read).await,
         ConnectRequest::LoadIntegration { session, provider, dir, attempt } => {
-            let catalog = match srv.integration(&provider, dir.as_deref()).await {
-                Ok(i) => Catalog { methods: i.connect_methods(), integration: Some(i) },
-                // One the server can't describe can still take an API key.
-                Err(_) => Catalog { integration: None, methods: vec![key_method()] },
-            };
-            dialog_result(session, provider, Answer::Loaded { attempt, catalog, manual: false })
+            match load_integration(srv, &provider, dir.as_deref()).await {
+                Ok(i) => {
+                    let catalog = Catalog { methods: i.connect_methods(), integration: Some(i) };
+                    dialog_result(session, provider, Answer::Loaded { attempt, catalog, manual: false })
+                }
+                Err(error) => dialog_result(session, provider, Answer::LoadFailed { attempt, error }),
+            }
         }
         ConnectRequest::StartSignIn(req) => {
             let StartSignInRequest { session, provider, dir, attempt, method_id, kind, answer, window_id, desktop_return } = *req;
@@ -652,13 +656,18 @@ fn submit_result_event(attempt: u32, code: bool, result: Result<(), String>) -> 
     }
 }
 
-fn key_method() -> Method {
-    Method {
-        kind: MethodKind::Key,
-        id: None,
-        label: Some(opencode_i18n::t!("provider.connect.method.apiKey").into()),
-        form: vec![],
+async fn load_integration(srv: &Server, provider: &str, dir: Option<&str>) -> Result<Integration, String> {
+    let mut last = String::new();
+    for attempt in 0..INTEGRATION_LOAD_ATTEMPTS {
+        match srv.integration(provider, dir).await {
+            Ok(integration) => return Ok(integration),
+            Err(error) => last = error,
+        }
+        if attempt + 1 < INTEGRATION_LOAD_ATTEMPTS {
+            opencode_kit::async_task::sleep_async(Duration::from_millis(100 << attempt.min(4))).await;
+        }
     }
+    Err(last)
 }
 
 /// Sets `client_id=opencode-desktop` (and `return_window` when set) on `url`, replacing any

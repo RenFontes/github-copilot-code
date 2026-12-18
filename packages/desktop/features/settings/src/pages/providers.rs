@@ -96,17 +96,8 @@ impl Accounts {
 }
 
 fn note(id: &str) -> Option<&'static str> {
-    Some(match id {
-        "opencode-go" => t!("dialog.provider.opencodeGo.tagline"),
-        "anthropic" => t!("dialog.provider.anthropic.note"),
-        "claude-agent" => t!("dialog.provider.claudeAgent.note"),
-        "openai" => t!("dialog.provider.openai.note"),
-        "google" => t!("dialog.provider.google.note"),
-        "openrouter" => t!("dialog.provider.openrouter.note"),
-        "vercel" => t!("dialog.provider.vercel.note"),
-        _ if id.starts_with("github-copilot") => t!("dialog.provider.copilot.note"),
-        _ => return None,
-    })
+    id.starts_with("github-copilot")
+        .then(|| t!("dialog.provider.copilot.note"))
 }
 
 /// Steps the Connected rows' account state machine and executes resulting server effects.

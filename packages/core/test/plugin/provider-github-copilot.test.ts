@@ -81,11 +81,13 @@ describe("GithubCopilotPlugin", () => {
   })
 
   test("rejects accounts without Copilot chat access", () => {
-    expect(copilotEntitlementError({ chat_enabled: false, can_signup_for_limited: true })).toContain("Copilot Free")
-    expect(copilotEntitlementError({ chat_enabled: false, can_signup_for_limited: false })).toContain(
-      "subscription or a seat",
+    expect(copilotEntitlementError({ chat_enabled: false, can_signup_for_limited: true })).toContain(
+      "active GitHub Copilot subscription",
     )
-    expect(copilotEntitlementError({ chat_enabled: false })).toContain("subscription or a seat")
+    expect(copilotEntitlementError({ chat_enabled: false, can_signup_for_limited: false })).toContain(
+      "ask your organization for a seat",
+    )
+    expect(copilotEntitlementError({ chat_enabled: false })).toContain("ask your organization for a seat")
   })
 
   test("only blocks on an explicit entitlement denial", () => {
@@ -291,15 +293,36 @@ describe("GithubCopilotPlugin", () => {
         })
       })
       yield* addPlugin()
-      expect((yield* integrations.get(Integration.ID.make("github-copilot")))?.methods).toEqual([
+      const methods = required(yield* integrations.get(Integration.ID.make("github-copilot"))).methods
+      expect(methods).toEqual([
         { type: "env", names: ["COPILOT_GITHUB_TOKEN"] },
         {
           id: Integration.MethodID.make("device"),
           type: "oauth",
           label: "Login with GitHub Copilot",
-          form: expect.any(Array),
+          form: [
+            {
+              key: "deploymentType",
+              title: "Select GitHub deployment type",
+              required: true,
+              type: "string",
+              options: [
+                { label: "GitHub.com", value: "github.com", description: "Public" },
+                { label: "GitHub Enterprise", value: "enterprise", description: "Data residency or self-hosted" },
+              ],
+            },
+            {
+              key: "enterpriseUrl",
+              title: "Enter your GitHub Enterprise URL or domain",
+              required: true,
+              when: [{ key: "deploymentType", op: "eq", value: "enterprise" }],
+              type: "string",
+              placeholder: "company.ghe.com or https://company.ghe.com",
+            },
+          ],
         },
       ])
+      expect(methods.some((method) => method.type === "key")).toBe(false)
     }),
   )
 
@@ -1016,18 +1039,18 @@ describe("GithubCopilotPlugin", () => {
     }),
   )
 
-  it.effect("does not disable gpt-5-chat-latest for non-Copilot providers", () =>
+  it.effect("ignores non-Copilot providers entirely", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
+      const custom = Provider.ID.make("custom-copilot")
       yield* providers.transform((editor) => {
-        editor.update(Provider.ID.make("custom-copilot"), () => {})
-        editor.models.update(Provider.ID.make("custom-copilot"), Model.ID.make("gpt-5-chat-latest"), () => {})
+        editor.update(custom, () => {})
+        editor.models.update(custom, Model.ID.make("gpt-5-chat-latest"), () => {})
       })
       yield* addPlugin()
-      expect(
-        required(yield* models.get(Provider.ID.make("custom-copilot"), Model.ID.make("gpt-5-chat-latest"))).enabled,
-      ).toBe(true)
+      expect(yield* providers.get(custom)).toBeUndefined()
+      expect(yield* models.get(custom, Model.ID.make("gpt-5-chat-latest"))).toBeUndefined()
     }),
   )
 

@@ -95,6 +95,7 @@ impl Sel {
 #[derive(Clone, Debug, PartialEq)]
 pub enum State {
     Loading { attempt: u32 },
+    LoadFailed { attempt: u32, error: String },
     Choosing { attempt: u32, catalog: Rc<Catalog> },
     Form(Sel, form::Form),
     Starting(Sel),
@@ -121,6 +122,7 @@ pub enum Outcome {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Loaded { attempt: u32, catalog: Catalog, manual: bool },
+    LoadFailed { attempt: u32, error: String },
     MethodSelected(usize),
     Form(form::Input),
     FormBrowserOpened { attempt: u32, browser: u32, opened: bool },
@@ -150,6 +152,7 @@ impl Event {
     fn attempt(&self) -> Option<u32> {
         match self {
             Self::Loaded { attempt, .. }
+            | Self::LoadFailed { attempt, .. }
             | Self::FormBrowserOpened { attempt, .. }
             | Self::OauthStarted { attempt, .. }
             | Self::CommandStarted { attempt, .. }
@@ -222,6 +225,14 @@ pub fn transition(state: &State, event: Event) -> Transition {
         State::Loading { attempt } => match event {
             Event::Loaded { catalog, manual, .. } if !manual && catalog.methods.len() == 1 => select(Rc::new(catalog), 0, attempt + 1, None),
             Event::Loaded { catalog, .. } => (State::Choosing { attempt: *attempt, catalog: Rc::new(catalog) }, vec![]),
+            Event::LoadFailed { error, .. } => (State::LoadFailed { attempt: *attempt, error: error.clone() }, vec![]),
+            _ => same(state, vec![]),
+        },
+        State::LoadFailed { attempt, .. } => match event {
+            Event::Retry => {
+                let attempt = attempt + 1;
+                (State::Loading { attempt }, vec![Effect::Load { attempt }])
+            }
             _ => same(state, vec![]),
         },
         _ => after_load(state, event),
@@ -341,7 +352,7 @@ pub fn screen(state: &State) -> Screen {
         State::Choosing { catalog, .. } if catalog.methods.is_empty() => Screen::EnvironmentOnly,
         State::Choosing { .. } => Screen::Methods,
         State::Form(..) => Screen::Form,
-        State::Failed(..) => Screen::Failed,
+        State::Failed(..) | State::LoadFailed { .. } => Screen::Failed,
         _ => match signin(state) {
             Some(Signin::Key(_)) => Screen::Key,
             Some(Signin::Code { .. }) => Screen::Code,
@@ -354,7 +365,7 @@ pub fn screen(state: &State) -> Screen {
 
 pub fn attempt(state: &State) -> Option<u32> {
     match state {
-        State::Loading { attempt } | State::Choosing { attempt, .. } => Some(*attempt),
+        State::Loading { attempt } | State::Choosing { attempt, .. } | State::LoadFailed { attempt, .. } => Some(*attempt),
         State::Disposed => None,
         _ => sel(state).map(|s| s.attempt),
     }
@@ -536,4 +547,69 @@ fn saved_elsewhere(state: &State, event: &Event) -> bool {
 
 fn started_here(state: &State, attempt: u32, kind: MethodKind) -> bool {
     matches!(state, State::Starting(s) if s.attempt == attempt && s.catalog.methods.get(s.method).is_some_and(|m| m.kind == kind))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_integration_load_shows_an_error_and_retries_without_inventing_a_method() {
+        let state = State::Loading { attempt: 0 };
+        let (next, effects) = transition(&state, Event::LoadFailed { attempt: 0, error: "not yet".into() });
+        assert_eq!(next, State::LoadFailed { attempt: 0, error: "not yet".into() });
+        assert!(effects.is_empty());
+        assert_eq!(screen(&next), Screen::Failed);
+
+        let (next, effects) = transition(&next, Event::Retry);
+        assert_eq!(next, State::Loading { attempt: 1 });
+        assert_eq!(effects, vec![Effect::Load { attempt: 1 }]);
+    }
+
+    #[test]
+    fn github_copilot_loads_the_deployment_type_form_not_an_api_key_step() {
+        use opencode_kit::integration::{Field, FieldKind, FieldOption};
+
+        let oauth = Method {
+            kind: MethodKind::Oauth,
+            id: Some("device".into()),
+            label: Some("Login with GitHub Copilot".into()),
+            form: vec![Field {
+                key: "deploymentType".into(),
+                kind: FieldKind::String,
+                title: Some("Select GitHub deployment type".into()),
+                description: None,
+                required: true,
+                hidden: false,
+                custom: false,
+                placeholder: None,
+                default: None,
+                options: vec![
+                    FieldOption { value: "github.com".into(), label: "GitHub.com".into(), description: Some("Public".into()) },
+                    FieldOption {
+                        value: "enterprise".into(),
+                        label: "GitHub Enterprise".into(),
+                        description: Some("Data residency or self-hosted".into()),
+                    },
+                ],
+                when: vec![],
+                min_items: None,
+                max_items: None,
+            }],
+        };
+        let catalog = Catalog { integration: None, methods: vec![oauth] };
+        let (next, effects) = transition(
+            &State::Loading { attempt: 0 },
+            Event::Loaded { attempt: 0, catalog, manual: false },
+        );
+        assert!(effects.is_empty());
+        assert_eq!(screen(&next), Screen::Form);
+        let State::Form(sel, form) = next else { panic!("expected the deployment form") };
+        assert_eq!(sel.method, 0);
+        assert_eq!(form.step.field.key, "deploymentType");
+        assert_eq!(
+            form.step.field.options.iter().map(|option| option.value.as_str()).collect::<Vec<_>>(),
+            ["github.com", "enterprise"]
+        );
+    }
 }

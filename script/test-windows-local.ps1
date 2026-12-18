@@ -38,6 +38,29 @@ if (-not $SkipUnit) {
         & bun test test/mcp/oauth.test.ts
         if ($LASTEXITCODE -ne 0) { throw "Core MCP OAuth tests failed" }
     } finally { Pop-Location }
+
+    Write-Host "== GitHub Copilot provider and OAuth tests =="
+    Push-Location (Join-Path $root "packages\core")
+    try {
+        & bun test test/plugin/provider-github-copilot.test.ts
+        if ($LASTEXITCODE -ne 0) { throw "Core GitHub Copilot provider tests failed" }
+    } finally { Pop-Location }
+
+    Write-Host "== Server GitHub-Copilot-only integration tests =="
+    Push-Location (Join-Path $root "packages\server")
+    try {
+        & bun test test/integration-copilot.test.ts test/integration-policy.test.ts
+        if ($LASTEXITCODE -ne 0) { throw "Server integration tests failed" }
+    } finally { Pop-Location }
+}
+
+if (-not $SkipDebugBuild) {
+    Write-Host "== Desktop Rust unit tests =="
+    Push-Location (Join-Path $root "packages\desktop")
+    try {
+        & cargo test -p opencode-feature-connect -p opencode-feature-settings --lib
+        if ($LASTEXITCODE -ne 0) { throw "Desktop Rust unit tests failed" }
+    } finally { Pop-Location }
 }
 
 if (-not $SkipDebugBuild) {
@@ -50,7 +73,7 @@ if (-not $SkipDebugBuild) {
     $debugExe = Join-Path $cargoTarget "debug\opencode-desktop.exe"
     if (-not (Test-Path $debugExe)) { throw "Debug desktop executable not found at $debugExe" }
     Write-Host "== Debug desktop launch smoke test =="
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "script\smoke-desktop.ps1") -Exe $debugExe
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "script\smoke-desktop.ps1") -Exe $debugExe -CliDev (Join-Path $root "packages\cli")
     if ($LASTEXITCODE -ne 0) { throw "Debug desktop smoke test failed" }
 }
 

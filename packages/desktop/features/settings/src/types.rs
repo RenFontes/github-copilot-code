@@ -22,12 +22,13 @@ pub fn clamp_font_size(px: f64) -> u16 {
 use crate::prefs::named_enum;
 
 named_enum! {
-    /// Desktop's colour scheme preference (`appearance`).
+    /// GitHub Copilot Code's colour scheme preference (`appearance`). The app defaults to dark;
+    /// System and Light remain available in Settings › Appearance.
     Scheme {
         System => "system", "theme.scheme.system",
         Light => "light", "theme.scheme.light",
         Dark => "dark", "theme.scheme.dark",
-    } default_str System
+    } default_str Dark
 }
 
 impl Scheme {
@@ -39,6 +40,16 @@ impl Scheme {
             Self::Light => rune::ColorScheme::Light,
             Self::Dark => rune::ColorScheme::Dark,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Scheme;
+
+    #[test]
+    fn default_scheme_is_dark() {
+        assert_eq!(Scheme::default(), Scheme::Dark);
     }
 }
 

@@ -214,6 +214,7 @@ fn methods<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
 fn failed<H: ConnectHost + 'static>(s: &H, p: &Pal, console: bool) -> El {
     let error = match current(s) {
         Conn::Failed(_, e, _) => e.clone(),
+        Conn::LoadFailed { error, .. } => error.clone(),
         _ => String::new(),
     };
     let retry_label = if console {
