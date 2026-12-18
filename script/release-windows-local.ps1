@@ -64,12 +64,13 @@ $env:OPENCODE_RUNE_BUNDLE_ID = "com.renfontes.github-copilot-code"
 $env:OPENCODE_RUNE_URL_SCHEME = "github-copilot-code"
 $env:OPENCODE_RUNE_BUNDLE_CLI = "0"
 
-$cli = Join-Path $root "packages\cli\dist\cli-windows-x64-baseline\bin\opencode.exe"
+$cliDist = Join-Path $BuildRoot "cli-dist"
+$cli = Join-Path $cliDist "cli-windows-x64-baseline\bin\opencode.exe"
 if (-not $SkipCli) {
     Write-Host "`n[1/5] Building Windows CLI..."
     Push-Location (Join-Path $root "packages\cli")
     try {
-        & bun run build -- --skip-web-ui
+        & bun run build -- --skip-web-ui "--outdir=$cliDist"
         if ($LASTEXITCODE -ne 0) { throw "CLI build failed" }
     } finally { Pop-Location }
 }
@@ -168,8 +169,15 @@ if (-not $remoteTag) {
 }
 
 $files = @(Get-ChildItem $artifacts -File | ForEach-Object FullName)
-& gh release view $tag --repo $Repo *> $null
-if ($LASTEXITCODE -eq 0) {
+# Windows PowerShell turns a native command's stderr into a terminating error while
+# ErrorActionPreference is Stop, so probe for the release with stderr silenced and
+# temporarily relaxed.
+$prevErrorAction = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+if (Get-Command gh) { & gh release view $tag --repo $Repo 2>$null | Out-Null }
+$releaseExists = $LASTEXITCODE -eq 0
+$ErrorActionPreference = $prevErrorAction
+if ($releaseExists) {
     & gh release upload $tag $files --repo $Repo --clobber
     if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
 } else {
