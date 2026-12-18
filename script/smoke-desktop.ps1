@@ -65,9 +65,10 @@ try {
     # (GitHub.com / Enterprise), never an API-key method or another provider.
     $serviceFile = $null
     $service = $null
-    $serviceDeadline = (Get-Date).AddSeconds(15)
+    $serviceDeadline = (Get-Date).AddSeconds(30)
+    $stateRoot = Join-Path $root "state"
     while (-not $serviceFile -and (Get-Date) -lt $serviceDeadline) {
-        foreach ($candidate in @(Get-ChildItem -Path $root -Recurse -File -Filter "service*.json" -ErrorAction SilentlyContinue)) {
+        foreach ($candidate in @(Get-ChildItem -Path $stateRoot -Recurse -File -Filter "service*.json" -ErrorAction SilentlyContinue)) {
             try {
                 $parsed = Get-Content $candidate.FullName -Raw | ConvertFrom-Json
                 if ($parsed.url) { $serviceFile = $candidate; $service = $parsed; break }
