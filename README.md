@@ -11,7 +11,7 @@ A fork of [OpenCode](https://github.com/anomalyco/opencode) for Windows focused 
 - **Custom icon:** a blend of the GitHub Octocat mark and the OpenCode square mark.
 - **Windows builds:** see the repository's **Releases** page for:
   - `GitHub-Copilot-Code-<version>-win-x64-setup.exe` — per-user installer.
-  - `GitHub-Copilot-Code-<version>-win-x64-portable.zip` — portable build, extract and run `opencode-desktop.exe` with no installation.
+  - `GitHub-Copilot-Code-<version>-win-x64-portable.zip` — portable build, extract and run `github-copilot-code-desktop.exe` with no installation (the portable folder renames the bundled files to `github-copilot-code-desktop.exe`, `github-copilot-code-desktop.dll`, `github-copilot-code-cli.exe` and `github-copilot-code-cli.version`).
 
 ## Releases
 
@@ -19,7 +19,13 @@ Pushing a tag like `v1.0.0` (or running the **release-windows** workflow manuall
 
 ## Development
 
-The normal OpenCode development docs still apply. Build the Windows CLI and desktop app from source with the same steps as `.github/workflows/release-windows.yml`.
+The normal OpenCode development docs still apply. Build the Windows CLI and desktop app from source with the same steps as `.github/workflows/release-windows.yml`, or build locally and upload the release from your machine with:
+
+```powershell
+pwsh script/release-windows-local.ps1 -Version 2.6.4-gcc.2
+```
+
+The local script builds the fork CLI, the desktop client, the portable zip (with `github-copilot-code-*` file names) and the installer, then uploads them to the GitHub Release with `gh`. Cargo keeps `packages/desktop/target` between runs, so subsequent local builds are much faster than the GitHub-hosted runner.
 
 ## License
 

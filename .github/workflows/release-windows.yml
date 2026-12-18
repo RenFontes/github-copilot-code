@@ -91,21 +91,29 @@ jobs:
           Copy-Item $cli (Join-Path $stage "opencode-cli.exe")
           Set-Content -Path (Join-Path $stage "opencode-cli.version") -Value $env:VERSION -Encoding ascii
 
+          $portableDir = "$env:RUNNER_TEMP\portable"
+          Remove-Item -Recurse -Force $portableDir -ErrorAction SilentlyContinue
+          Copy-Item $stage $portableDir -Recurse
+          Rename-Item (Join-Path $portableDir "opencode-desktop.exe") "github-copilot-code-desktop.exe"
+          Rename-Item (Join-Path $portableDir "opencode-desktop.dll") "github-copilot-code-desktop.dll"
+          Rename-Item (Join-Path $portableDir "opencode-cli.exe") "github-copilot-code-cli.exe"
+          Rename-Item (Join-Path $portableDir "opencode-cli.version") "github-copilot-code-cli.version"
+
           $readme = @"
           GitHub Copilot Code $env:VERSION (Windows x64, portable)
           ========================================================
           1. Extract this folder anywhere you like.
-          2. Run opencode-desktop.exe.
+          2. Run github-copilot-code-desktop.exe.
           No installation is required.
 
           This fork only supports GitHub Copilot provider subscriptions.
           On first launch, sign in with GitHub Copilot in the Connect dialog.
           "@
-          $readme | Set-Content -Path (Join-Path $stage "README-PORTABLE.txt") -Encoding utf8
+          $readme | Set-Content -Path (Join-Path $portableDir "README-PORTABLE.txt") -Encoding utf8
 
           $portable = Join-Path $artifacts "GitHub-Copilot-Code-$env:VERSION-win-x64-portable.zip"
           if (Test-Path $portable) { Remove-Item $portable -Force }
-          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $portable
+          Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath $portable
 
           $payload = Join-Path $artifacts "payload.tar.zst"
           if (Test-Path $payload) { Remove-Item $payload -Force }

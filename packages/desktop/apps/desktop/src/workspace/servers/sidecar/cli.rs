@@ -390,32 +390,53 @@ fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<Re
 fn find_bundled_cli(isolated: bool) -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe_dir = exe.parent()?;
-    let name = if !packaged() && isolated { dev_executable_name() } else { executable_name() };
+    // The portable Windows build renames the bundled CLI with the fork's `github-copilot-code-`
+    // prefix; installed builds keep the upstream `opencode-cli` name.
+    let names: &[&str] = if !packaged() && isolated {
+        &[dev_executable_name()]
+    } else if cfg!(windows) {
+        &["github-copilot-code-cli.exe", "opencode-cli.exe"]
+    } else {
+        &["github-copilot-code-cli", "opencode-cli"]
+    };
     let mut candidates = Vec::new();
-    #[cfg(target_os = "macos")]
-    if let Some(contents) = exe_dir.parent() {
-        candidates.push(contents.join("Resources").join(name));
-    }
-    candidates.push(exe_dir.join(name));
-    #[cfg(target_os = "linux")]
-    if let Some(prefix) = exe_dir.parent() {
-        if let Some(stem) = exe.file_stem().and_then(|s| s.to_str()) {
-            candidates.push(prefix.join("share").join(stem).join(name));
+    for name in names {
+        #[cfg(target_os = "macos")]
+        if let Some(contents) = exe_dir.parent() {
+            candidates.push(contents.join("Resources").join(name));
         }
-        if build_channel() == "stable" {
-            candidates.push(prefix.join("share").join("opencode").join(name));
-        } else {
-            candidates.push(prefix.join("share").join("opencode-dev").join(name));
+        candidates.push(exe_dir.join(name));
+        #[cfg(target_os = "linux")]
+        if let Some(prefix) = exe_dir.parent() {
+            if let Some(stem) = exe.file_stem().and_then(|s| s.to_str()) {
+                candidates.push(prefix.join("share").join(stem).join(name));
+            }
+            if build_channel() == "stable" {
+                candidates.push(prefix.join("share").join("opencode").join(name));
+            } else {
+                candidates.push(prefix.join("share").join("opencode-dev").join(name));
+            }
+            candidates.push(prefix.join("share").join("opencode-rune").join(name));
         }
-        candidates.push(prefix.join("share").join("opencode-rune").join(name));
     }
     candidates.into_iter().find(|p| p.is_file())
 }
 
 fn read_bundled_version_file(bundled: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(bundled.parent()?.join("opencode-cli.version")).ok()?;
-    let trimmed = text.trim();
-    (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    let parent = bundled.parent()?;
+    let names = [
+        bundled.with_extension("version"),
+        parent.join("github-copilot-code-cli.version"),
+        parent.join("opencode-cli.version"),
+    ];
+    for path in names {
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let trimmed = text.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_owned());
+        }
+    }
+    None
 }
 
 fn bundled_version(bundled: &Path) -> Result<String, String> {
