@@ -184,7 +184,7 @@ fn validate_location(
         return Err(if matches!(mode, InstallMode::SideBySide) {
             "Cannot install into the shared Electron directory.".into()
         } else {
-            "The destination overlaps another OpenCode install.".into()
+            "The destination overlaps another GitHub Copilot Code install.".into()
         });
     }
     if let InstallMode::ReplaceElectron { old_root, .. } = mode {
@@ -196,7 +196,7 @@ fn validate_location(
     let allow_legacy_rune = matches!(mode, InstallMode::AdoptLegacyRune { .. });
     if owned_by_other_channel(p, root, allow_legacy_rune) {
         return Err(format!(
-            "{} belongs to another OpenCode install.",
+            "{} belongs to another GitHub Copilot Code install.",
             root.display()
         ));
     }
@@ -230,7 +230,7 @@ fn check_channel_contents(spec: electron::ChannelSpec, root: &Path) -> Result<()
             .is_some()
     {
         return Err(format!(
-            "{} is not an empty folder or an OpenCode install.",
+            "{} is not an empty folder or a GitHub Copilot Code install.",
             root.display()
         ));
     }

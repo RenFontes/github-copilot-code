@@ -99,7 +99,12 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
         .dir(rune::Direction::Ltr)
         .font(BODY)
         .color(p.faint)
-        .link(Link::new(0..site_words.len(), "https://opencode.ai").role("link").label(site_words).hover(link_hover))
+        .link(
+            Link::new(0..site_words.len(), "https://github.com/RenFontes/github-copilot-code")
+                .role("link")
+                .label(site_words)
+                .hover(link_hover),
+        )
         .on_link(|s: &mut H, url: &str, tx: &mut Tx| crate::open_external(s, url, tx));
     let notices_words = t!("settings.about.notices.title");
     let notices = text(notices_words)
@@ -517,17 +522,17 @@ mod brush_web {
 /// The wordmark spelling `letters`, `k` points a unit of its 234 by 42 grid, each letter 30 on.
 /// Matches `.settings-about-wordmark { width: 178px; height: 32px; }` (avoiding `42 * 178/234 = 31.95`
 /// flooring by 1 px at 1.5x scale).
-fn wordmark(letters: &[u8; 8], k: f32, stem: rune::Color, weak: rune::Color) -> El {
-    let mut logo = el().size((234.0 * k).round(), (42.0 * k).round()).dir(rune::Direction::Ltr).pixel_snap(false);
-    for (i, &letter) in letters.iter().enumerate() {
-        for &(x, y, w, h, shadow) in LETTERS[usize::from(letter) % LETTERS.len()] {
-            logo = logo.child(
-                el().key(format!("l{i}-{x}-{y}-{w}-{h}"))
-                    .absolute((x + i as f32 * 30.0) * k, y * k)
-                    .size(w * k, h * k)
-                    .fill(if shadow { weak } else { stem }),
-            );
-        }
-    }
-    logo
+fn wordmark(_letters: &[u8; 8], k: f32, stem: rune::Color, _weak: rune::Color) -> El {
+    row()
+        .size((234.0 * k).round(), (42.0 * k).round())
+        .dir(rune::Direction::Ltr)
+        .pixel_snap(false)
+        .justify_center()
+        .center_y()
+        .child(
+            text("GitHub Copilot Code")
+                .font(TextStyle::new((42.0 * k * 0.56).max(10.0), 650.0).tracking(-0.4))
+                .color(stem)
+                .single_line(),
+        )
 }

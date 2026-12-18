@@ -163,7 +163,7 @@ pub fn registered_product_for_root(p: &Product, root: &Path) -> Option<Product> 
 
 fn legacy_rune_product(version: &str) -> Product {
     Product::from_build(
-        Some("OpenCode (Rune)"),
+        Some("GitHub Copilot Code"),
         Some(LEGACY_RUNE_ID),
         Some("dev"),
         Some("opencode-rune"),

@@ -22,9 +22,9 @@ const W: f32 = 160.0;
 /// Help › Share feedback and Report a bug (`packages/app/src/shell/commands/desktop-menu.ts`,
 /// pointing at `anomalyco/opencode`'s `feature-request.yml` and `bug-report.yml` templates).
 pub(crate) const FEEDBACK_URL: &str =
-    "https://github.com/anomalyco/opencode/issues/new?template=feature-request.yml";
+    "https://github.com/RenFontes/github-copilot-code/issues/new";
 pub(crate) const BUG_URL: &str =
-    "https://github.com/anomalyco/opencode/issues/new?template=bug-report.yml";
+    "https://github.com/RenFontes/github-copilot-code/issues/new";
 
 /// What an item does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
