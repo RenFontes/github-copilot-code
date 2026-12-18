@@ -10,6 +10,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Version,
     [string]$Repo = "RenFontes/github-copilot-code",
     [string]$OutDir = "",
+    [string]$BuildRoot = "",
     [switch]$NoUpload,
     [switch]$SkipCli,
     [switch]$SkipDesktop
@@ -18,8 +19,19 @@ param(
 $ErrorActionPreference = "Stop"
 $version = $Version.TrimStart("v")
 $tag = "v$version"
-if (-not $OutDir) { $OutDir = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) "dist\windows-local") $version }
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+if (-not $BuildRoot) {
+    # Prefer the data drive so the Cargo build never fills C:.
+    $BuildRoot = if (Test-Path "D:\") { "D:\github-copilot-code-build" } else { Join-Path $root "dist\windows-local" }
+}
+if (-not $OutDir) { $OutDir = Join-Path $BuildRoot $version }
+$cargoTarget = Join-Path $BuildRoot "cargo-target"
+$env:CARGO_TARGET_DIR = $cargoTarget
+$cargoHome = Join-Path $BuildRoot "cargo-home"
+if (-not $env:CARGO_HOME) {
+    New-Item -ItemType Directory -Force -Path $cargoHome | Out-Null
+    $env:CARGO_HOME = $cargoHome
+}
 $artifacts = Join-Path $OutDir "artifacts"
 $portableDir = Join-Path $OutDir "portable"
 $stage = Join-Path (Join-Path $OutDir "pkg") "stage"
@@ -30,8 +42,11 @@ $portableDir = Join-Path $OutDir "portable"
 $stage = Join-Path (Join-Path $OutDir "pkg") "stage"
 
 Write-Host "== GitHub Copilot Code $version (Windows x64 local build) =="
-Write-Host "Root:      $root"
-Write-Host "Artifacts: $artifacts"
+Write-Host "Root:       $root"
+Write-Host "Build root: $BuildRoot"
+Write-Host "Cargo dir:  $cargoTarget"
+Write-Host "Cargo home: $env:CARGO_HOME"
+Write-Host "Artifacts:  $artifacts"
 
 if (-not (Get-Command bun -ErrorAction SilentlyContinue)) { throw "bun is not on PATH" }
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { throw "cargo is not on PATH" }

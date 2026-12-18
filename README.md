@@ -25,7 +25,7 @@ The normal OpenCode development docs still apply. Build the Windows CLI and desk
 pwsh script/release-windows-local.ps1 -Version 2.6.4-gcc.2
 ```
 
-The local script builds the fork CLI, the desktop client, the portable zip (with `github-copilot-code-*` file names) and the installer, then uploads them to the GitHub Release with `gh`. Cargo keeps `packages/desktop/target` between runs, so subsequent local builds are much faster than the GitHub-hosted runner.
+The local script builds the fork CLI, the desktop client, the portable zip (with `github-copilot-code-*` file names) and the installer, then uploads them to the GitHub Release with `gh`. By default it puts build outputs and the shared Cargo target on `D:\github-copilot-code-build` when `D:\` exists (override with `-BuildRoot <dir>`), so `C:` is not filled up. Cargo keeps the target between runs, so subsequent local builds are much faster than the GitHub-hosted runner.
 
 ## License
 
