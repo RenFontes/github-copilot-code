@@ -132,7 +132,7 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("connect-console-signin", |s| {
         let (method, _, catalog) = console_catalog();
         let sel = Sel { attempt: 1, catalog, method: 0, answer: None };
-        let auth = browser_auth("con_console", "https://opencode.ai/console/device?user_code=ABCD-1234", "Confirm this code in your browser: ABCD-1234", false, None);
+        let auth = browser_auth("con_console", "https://github.com/RenFontes/github-copilot-code", "Confirm this code in your browser: ABCD-1234", false, None);
         super::preview_step(s, "opencode", connect(State::Waiting(sel, Signin::Browser { method, auth, failed: false, paste: Paste::Unsupported })));
     }),
     // An unfunded workspace with no Go and no providers of its own: after the sign-in's

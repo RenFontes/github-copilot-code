@@ -639,7 +639,7 @@
   "rune.sidecar.startTimedOut": "Tempo esgotado aguardando a inicialização do serviço em segundo plano",
   "rune.sidecar.terminatedBySignal": "O processo do servidor foi encerrado pelo sinal {{signal}}",
   "rune.sidecar.terminatedUnexpectedly": "O processo do servidor foi encerrado inesperadamente",
-  "rune.sidecar.unsupportedCpuHint": ". Se isso acontecer em toda inicialização, esta CPU pode ser antiga demais para o GitHub Copilot Code: https://opencode.ai/docs/troubleshooting#illegal-instruction-at-startup",
+  "rune.sidecar.unsupportedCpuHint": ". Se isso acontecer em toda inicialização, esta CPU pode ser antiga demais para o GitHub Copilot Code: https://github.com/RenFontes/github-copilot-code",
   "rune.sidecar.versionMismatch.codemodeUnavailable": "Conectado ao GitHub Copilot Code {{version}} ({{channel}}); as ferramentas completas do Code Mode não estão disponíveis.",
   "rune.sidecar.versionMismatch.description": "Conectado ao GitHub Copilot Code {{version}} ({{channel}}) em vez da versão integrada {{bundled}}.",
   "rune.sidecar.versionMismatch.restart": "Reiniciar servidor local",

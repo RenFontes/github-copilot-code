@@ -115,9 +115,7 @@ browser-pane = { path = "../../crates/browser-pane" }
 crc32fast = "1"
 # Random ids and passwords for plugins (System:RandomId, the askpass token).
 getrandom = "0.4"
-hex-client = { path = "../../crates/hex-client" }
 jpeg-encoder = { version = "0.6", default-features = false, features = ["std"] }
-opencode-feature-dictation = { path = "../../features/dictation" }
 opencode-feature-egg = { path = "../../features/egg" }
 opencode-feature-open-in = { path = "../../features/open-in" }
 opencode-feature-updater = { path = "../../features/updater" }

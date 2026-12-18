@@ -4,7 +4,7 @@
 /// Who signs every program and library of a release: the signing certificate's subject name as
 /// `CertGetNameStringW` reads it (`CERT_NAME_SIMPLE_DISPLAY_TYPE`: the CN). The release
 /// workflow's `verify-windows` job reads it from here.
-pub const EXPECTED_PUBLISHER: &str = "Anomaly Innovations, Inc https://anoma.ly/";
+pub const EXPECTED_PUBLISHER: &str = "GitHub Copilot Code";
 
 #[cfg(windows)]
 pub use authenticode::ACCEPTED_PUBLISHERS;

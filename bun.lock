@@ -75,7 +75,6 @@
         "@opencode/util": "workspace:*",
         "@opentui/core": "catalog:",
         "@opentui/solid": "catalog:",
-        "@opentunnel/client": "0.6.2",
         "@parcel/watcher": "2.5.1",
         "@silvia-odwyer/photon-node": "0.3.4",
         "diff": "catalog:",
@@ -1592,10 +1591,6 @@
     "@opentui/keymap": ["@opentui/keymap@0.9.18", "", { "dependencies": { "@opentui/core": "0.9.18" }, "peerDependencies": { "@opentui/react": "0.9.18", "@opentui/solid": "0.9.18", "react": ">=19.2.0", "solid-js": "^1.9.12" }, "optionalPeers": ["@opentui/react", "@opentui/solid", "react", "solid-js"] }, "sha512-WebEMhRWdzrmpi9hlNAkGZYL7E8GTmzIzaAvq2CLzPkDbQdVXUT10HLKOcxJK+UyTnNl5ouZThdT1HoHyx9oag=="],
 
     "@opentui/solid": ["@opentui/solid@0.9.18", "", { "dependencies": { "@babel/core": "7.29.7", "@babel/preset-typescript": "7.27.1", "@opentui/core": "0.9.18", "babel-preset-solid": "1.9.16", "entities": "7.0.1", "s-js": "^0.4.9" }, "peerDependencies": { "solid-js": "^1.9.12" } }, "sha512-lLbhT4QZ+nwpD4McEHLQRyBhZYGkX64CBAr9MASpegoxRp2xRLbDCEM5H2hcnmVB10rTx1O1BuEnpOnVFRI0MA=="],
-
-    "@opentunnel/client": ["@opentunnel/client@0.6.2", "", { "dependencies": { "@opentunnel/protocol": "0.6.2" }, "peerDependencies": { "effect": "^4.0.0", "undici": ">=7.0.0" }, "optionalPeers": ["undici"] }, "sha512-rcfq/Q8ViIEkSA7oCW3ntbM/W1BKUB2o+wDWgfAjuJ/MNhBIEG90sEyG8FGZ8zZekbxSrtKp3wPTaTN5ceZTbg=="],
-
-    "@opentunnel/protocol": ["@opentunnel/protocol@0.6.2", "", { "peerDependencies": { "effect": "^4.0.0" } }, "sha512-4XgCGOBufE1iNpOMIVH9/S+HjhIgma9qWDgf4G4tminjqG5M7XDN21TJNb7vKce2U5oXLANfVsX3JrDqWxsUTw=="],
 
     "@oxc-parser/binding-android-arm-eabi": ["@oxc-parser/binding-android-arm-eabi@0.141.0", "", { "os": "android", "cpu": "arm" }, "sha512-jk7086MFvR/T4DG9IY7MKBVt1PMxvSZoz/TvnifodvS0pjghVwJHRttnAExhlwdMOgHv1TmLdENnbNpYk2zjvA=="],
 

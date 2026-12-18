@@ -29,26 +29,33 @@ const ALERT_CENTER = Object.freeze({
     textAlign: "center",
 });
 
-// The origin of the HTTPS address among the server's URLs: it listens over plain HTTP, so that
-// one is its remote access tunnel.
-function remoteAddress(urls) {
+// The server's local/LAN address for pairing links: prefer a reachable non-loopback HTTP(S)
+// origin, falling back to the loopback origin. Remote internet tunnelling is not supported.
+function pairingAddress(urls) {
     if (!Array.isArray(urls)) {
         return null;
     }
+    let fallback = null;
     for (const url of urls) {
-        if (typeof url === "string") {
-            const m = url.match(/^https:\/\/([^/?#]+)/);
-            if (m) {
-                return `https://${m[1]}`;
-            }
+        if (typeof url !== "string") continue;
+        const m = url.match(/^(https?):\/\/([^/?#]+)/i);
+        if (!m) continue;
+        const origin = `${m[1].toLowerCase()}://${m[2]}`;
+        const authority = m[2].toLowerCase();
+        const host = authority.startsWith("[")
+            ? authority.slice(1, authority.indexOf("]") === -1 ? undefined : authority.indexOf("]"))
+            : authority.split(":")[0];
+        if (host && host !== "localhost" && host !== "127.0.0.1" && host !== "::1") {
+            return origin;
         }
+        if (!fallback) fallback = origin;
     }
-    return null;
+    return fallback;
 }
 
-// Validates a user-typed pairing address (`packages/gui-plugins/src/pairing/remote.ts::parseAddress`,
-// `opencode#67733`): HTTPS only, no username/password/query/fragment, trailing slashes stripped.
-// Empty string returns `{ address: null }` (return to remote access); invalid returns `null`.
+// Validates a user-typed pairing address: HTTP(S) only, no username/password/query/fragment,
+// trailing slashes stripped. Empty string returns `{ address: null }` (auto-discover local/LAN);
+// invalid returns `null`.
 function parseAddress(value) {
     const trimmed = typeof value === "string" ? value.trim() : "";
     if (trimmed === "") {
@@ -57,12 +64,13 @@ function parseAddress(value) {
     if (/[\s?#]/.test(trimmed)) {
         return null;
     }
-    const m = trimmed.match(/^https:\/\/([^/]+)(\/.*)?$/i);
+    const m = trimmed.match(/^(https?):\/\/([^/]+)(\/.*)?$/i);
     if (!m) {
         return null;
     }
-    const authority = m[1];
-    const path = m[2] || "";
+    const scheme = m[1].toLowerCase();
+    const authority = m[2];
+    const path = m[3] || "";
     if (!authority || authority.includes("@")) {
         return null;
     }
@@ -106,7 +114,7 @@ function parseAddress(value) {
         host = rawHost.toLowerCase();
     }
     const cleanPath = path.replace(/\/+$/, "");
-    return { address: `https://${host}${port}${cleanPath}` };
+    return { address: `${scheme}://${host}${port}${cleanPath}` };
 }
 
 function countdown(seconds) {
@@ -236,25 +244,6 @@ module.exports = plugin.defineWindow((ctx) => {
             addressStore.Set({ url: effect.address ?? null });
         } else if (t === "wait") {
             timer(attempt, effect.delay, { type: "wait.ended", kind: effect.kind, attempt });
-        } else if (t === "read-remote") {
-            timer(attempt, effect.timeout, { type: "read.done", attempt });
-            ask(attempt, "remote", null, (r) => ({
-                type: "read.done",
-                attempt,
-                enabled: r.error ? null : r.value === true,
-            }));
-        } else if (t === "set-remote") {
-            timer(attempt, effect.timeout, { type: "change.done", attempt, ok: false });
-            ask(
-                attempt,
-                "setRemote",
-                { enabled: effect.enabled, restart: effect.restart },
-                (r) => ({
-                    type: "change.done",
-                    attempt,
-                    ok: r.error == null,
-                })
-            );
         } else if (t === "read-screen") {
             const a = api();
             dispatch({
@@ -273,7 +262,7 @@ module.exports = plugin.defineWindow((ctx) => {
             timer(attempt, effect.timeout, { type: "tunnel.missing", attempt });
             task.spawn(async () => {
                 const [info, noServer] = await serverRequest("GET", "local:/api/info");
-                const tunnel = info ? remoteAddress(info.urls) : null;
+                const tunnel = info ? pairingAddress(info.urls) : null;
                 if (timers[attempt] && noServer) {
                     dispatch({ type: "server.changed", available: false });
                 } else if (timers[attempt]) {
@@ -439,14 +428,12 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function page(v) {
-        // The page's state starts on its first draw, which already shows it as the app half's
-        // first answers leave it: remote access reading, the display setting known.
+        // The page's state starts on its first draw, which already shows the display setting known.
         let s = state;
         if (!s) {
             task.delay(0, ensure);
             const starting = machine.create(true);
             if (live.State() === "active") {
-                starting.remote = { status: "loading", attempt: 0, waiting: false, failures: 0 };
                 // The app half answers the display setting at once.
                 starting.screen = { status: "ready", enabled: api().screenActive === true };
             }
@@ -455,24 +442,6 @@ module.exports = plugin.defineWindow((ctx) => {
         const view = machine.page(s);
         const rows = [pairRow(v, view.pairDisabled)];
         if (view.mainActive) {
-            rows.push(
-                ui.settingsRow(
-                    {
-                        id: "settings-remote-access",
-                        title: I18n.T("remote.title"),
-                        description: I18n.T("remote.description"),
-                    },
-                    ui.switch({
-                        key: "remote-access-switch",
-                        label: I18n.T("remote.title"),
-                        checked: view.remoteChecked,
-                        disabled: view.remoteDisabled,
-                        onChange: (event) => {
-                            dispatch({ type: "toggled", enabled: event.checked === true });
-                        },
-                    })
-                )
-            );
             rows.push(
                 ui.settingsRow(
                     {
@@ -493,9 +462,6 @@ module.exports = plugin.defineWindow((ctx) => {
             );
         }
         const section = [ui.settingsList({ key: "pairing-list" }, rows)];
-        if (view.remoteError) {
-            section.push(ui.text(I18n.T("remote.error"), ALERT));
-        }
         if (view.screenError) {
             section.push(
                 ui.row({ gap: 8, align: "center", wrap: true }, [
@@ -809,13 +775,7 @@ module.exports = plugin.defineWindow((ctx) => {
         title: I18n.T("title"),
         description: I18n.T("description"),
         entries: [
-            { id: "pairing", title: I18n.T("title"), keywords: "pair device qr phone remote" },
-            {
-                id: "settings-remote-access",
-                title: I18n.T("remote.title"),
-                description: I18n.T("remote.description"),
-                keywords: "internet tunnel opentunnel",
-            },
+            { id: "pairing", title: I18n.T("title"), keywords: "pair device qr phone lan local" },
             {
                 id: "settings-keep-screen-active",
                 title: I18n.T("screenActive.title"),

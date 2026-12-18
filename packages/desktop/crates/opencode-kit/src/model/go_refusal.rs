@@ -207,13 +207,9 @@ pub fn decode_go_limit_legacy(body: Option<&str>) -> Option<(Option<String>, Opt
     Some((workspace, limit_name))
 }
 
-/// Legacy Extra Usage link (`go-limit-tray.tsx:60`): falls back to `https://opencode.ai/console`
-/// when the refusal names no workspace.
-pub fn legacy_go_link(workspace: Option<&str>) -> String {
-    match workspace.filter(|w| !w.is_empty()) {
-        Some(w) => format!("https://opencode.ai/console/{}/go", encode_uri_component(w)),
-        None => "https://opencode.ai/console".to_owned(),
-    }
+/// Legacy Extra Usage link: OpenCode Console is not offered by GitHub Copilot Code.
+pub fn legacy_go_link(_workspace: Option<&str>) -> String {
+    "https://github.com/RenFontes/github-copilot-code".to_owned()
 }
 
 /// Matches `/^(?:org|wrk)_[\w-]+$/` (`packages/schema/src/go-refusal.ts:56`).
@@ -284,20 +280,8 @@ fn sanitize_console_https_url(raw: &str) -> Option<String> {
     Some(out)
 }
 
-fn is_opencode_host(host: &str) -> bool {
-    if host == "opencode.ai" {
-        return true;
-    }
-    let Some(prefix) = host.strip_suffix(".opencode.ai") else {
-        return false;
-    };
-    !prefix.is_empty()
-        && prefix.split('.').all(|label| {
-            !label.is_empty()
-                && !label.starts_with('-')
-                && !label.ends_with('-')
-                && label.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        })
+fn is_opencode_host(_host: &str) -> bool {
+    false
 }
 
 /// Percent-encodes a single URI path segment matching JavaScript's `encodeURIComponent`.

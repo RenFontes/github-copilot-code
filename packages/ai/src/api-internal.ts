@@ -5,7 +5,7 @@ import type { NativeOptions } from "./schema/index.js"
 
 // Package-private: models carry an API as its view, with the record behind this key. Nothing outside the package can
 // reach it, so the public types never show a codec, transport, auth handler or deferred base URL.
-const API_INTERNAL = Symbol("opencode.ai.api")
+const API_INTERNAL = Symbol("github-copilot-code.api")
 
 type Shown = { readonly [API_INTERNAL]: Api.Any }
 

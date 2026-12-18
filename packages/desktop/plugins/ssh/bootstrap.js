@@ -5,7 +5,6 @@
 const command = require("./command");
 const decode = require("./decode");
 
-const TARBALL_RE = /^https:\/\/registry\.npmjs\.org\/@opencode\/cli-[A-Za-z0-9-]+\/-\/cli-[A-Za-z0-9.+-]+\.tgz$/;
 const EXIT_CODE_RE = /^\{"exitCode":(?:-?\d+|null)\}$/;
 
 function safeExitDetail(detail) {
@@ -47,12 +46,17 @@ module.exports = function createBootstrap(deps) {
         if (!body || typeof body !== "object" || Array.isArray(body)) {
             return null;
         }
-        const latestVersion = typeof body.version === "string" ? body.version.trim() : "";
+        const rawVersion =
+            typeof body.version === "string"
+                ? body.version.trim()
+                : typeof body.tag_name === "string"
+                  ? body.tag_name.trim().replace(/^v/, "")
+                  : "";
+        const latestVersion = rawVersion;
         if (!latestVersion || latestVersion === "local" || !command.validVersion(latestVersion)) {
             return null;
         }
-        const tarball = body.dist && typeof body.dist.tarball === "string" ? body.dist.tarball.trim() : "";
-        const url = TARBALL_RE.test(tarball) ? tarball : command.archiveUrl(platform, latestVersion);
+        const url = command.archiveUrl(platform, latestVersion);
         return url ? { version: latestVersion, url } : null;
     }
 

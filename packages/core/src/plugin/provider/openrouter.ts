@@ -15,7 +15,7 @@ import { ProviderRefresh } from "./refresh.js"
 const integrationID = Integration.ID.make("openrouter")
 const openrouterPackage = "@opencode/ai/providers/openrouter"
 const defaultBaseURL = "https://openrouter.ai/api/v1"
-const referer = { "HTTP-Referer": "https://opencode.ai/", "X-Title": "opencode" }
+const referer = { "HTTP-Referer": "https://github.com/RenFontes/github-copilot-code", "X-Title": "github-copilot-code" }
 
 const UserModelsResponse = Schema.Struct({ data: Schema.Array(Schema.Unknown) })
 const decodeUserModel = Schema.decodeUnknownOption(Schema.Struct({ id: Schema.NonEmptyString }))

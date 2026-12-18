@@ -13,14 +13,14 @@ diagnostics plus the context needed to reproduce and resolve it.
 ## Workflow
 
 1. Check that it is a bug. Read the documentation page for the area at
-   <https://opencode.ai/docs/>. If OpenCode works as documented, tell the user
+   <https://github.com/RenFontes/github-copilot-code>. If OpenCode works as documented, tell the user
    instead of filing an issue.
 2. Search for an existing issue with
-   `gh issue list --repo anomalyco/opencode --state all --search "<keywords>"`.
+   `gh issue list --repo RenFontes/github-copilot-code --state all --search "<keywords>"`.
    If one matches, give the user its URL and offer to add their details there
    instead of opening a new one.
 3. Collect the standard diagnostics below. Compare the opencode version with the
-   latest release (`gh release view --repo anomalyco/opencode --json tagName`).
+   latest release (`gh release view --repo RenFontes/github-copilot-code --json tagName`).
    If the user is behind, ask them to update and check whether it still happens.
 4. Ask only for missing details that are necessary to reproduce or understand
    impact.

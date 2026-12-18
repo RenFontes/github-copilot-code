@@ -565,19 +565,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
-name = "hex-client"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "net-trust",
- "serde_json",
- "ureq",
- "ureq-web",
- "web-time",
- "windows",
-]
-
-[[package]]
 name = "http"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1090,7 +1077,6 @@ dependencies = [
  "crc32fast",
  "getrandom 0.4.3",
  "harness-log",
- "hex-client",
  "jpeg-encoder",
  "js-sys",
  "libc",
@@ -1100,7 +1086,6 @@ dependencies = [
  "opencode-feature-annotations",
  "opencode-feature-composer-input",
  "opencode-feature-connect",
- "opencode-feature-dictation",
  "opencode-feature-egg",
  "opencode-feature-files",
  "opencode-feature-find",
@@ -1237,19 +1222,6 @@ dependencies = [
  "rune-theme-opencode",
  "rustc-hash",
  "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-dictation"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hex-client",
- "notify",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-ui",
- "rune",
 ]
 
 [[package]]
@@ -1596,7 +1568,6 @@ name = "opencode-feature-tips"
 version = "0.0.1"
 dependencies = [
  "harness-log",
- "hex-client",
  "opencode-i18n",
  "opencode-kernel",
  "opencode-platform",

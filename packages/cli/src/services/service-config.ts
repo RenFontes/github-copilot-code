@@ -2,12 +2,10 @@ import { Global } from "@opencode/util/global"
 import { OPENCODE_CHANNEL, OPENCODE_VERSION } from "../version"
 import { Hash } from "@opencode/util/hash"
 import { Service } from "@opencode/client/effect/service"
-import { OpenCode } from "@opencode/client/promise"
 import { Effect, FileSystem, Option, Result, Schedule, Schema } from "effect"
 import { randomBytes } from "crypto"
 import path from "path"
 import { selfCommand } from "../util/process"
-import { RemoteTunnel } from "./remote-tunnel"
 
 // The CLI's service configuration file, plus the Service.EnsureOptions binding that
 // points the client package's service operations at this CLI: which
@@ -15,12 +13,9 @@ import { RemoteTunnel } from "./remote-tunnel"
 
 export const Info = Schema.Struct({
   disabled: Schema.optional(Schema.Boolean),
-  // Present when remote access is on. The route is generated, never user-set: the secret subdomain the service is
-  // served on.
-  remote: Schema.optional(Schema.Struct({ route: Schema.String })),
-  // Set once the user has accepted exposing the service to the internet, or had remote access on before, so turning
-  // remote access off and on again does not ask a second time.
-  remoteAccepted: Schema.optional(Schema.Literal(true)),
+  // Removed in GitHub Copilot Code: old config files may still carry these fields and are cleaned on read.
+  remote: Schema.optional(Schema.Unknown),
+  remoteAccepted: Schema.optional(Schema.Unknown),
   hostname: Schema.optional(Schema.String),
   port: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(65_535))),
   password: Schema.optional(Schema.String),
@@ -171,32 +166,6 @@ export const options = Effect.fnUntraced(function* (input: { readonly checkVersi
   }
 })
 
-const matchesStar = /^\**[*?]\**$/
-
-// Read-only policy check against an already-running service (never starts one or mints a pairing code) so a deny
-// policy fails before the consent prompt, tunnel provisioning, restart, or saving remote=true.
-export const assertRemoteAllowed = Effect.fn("cli.service-config.assert-remote-allowed")(function* (
-  client?: ReturnType<typeof OpenCode.make>,
-) {
-  const target =
-    client ??
-    (yield* Service.discover({ file: yield* registrationFile() }).pipe(
-      Effect.map((endpoint) =>
-        endpoint ? OpenCode.make({ baseUrl: endpoint.url, headers: Service.headers(endpoint) }) : undefined,
-      ),
-    ))
-  if (target === undefined) return
-  const global = yield* Global.Service
-  const entries = yield* Effect.tryPromise(() => target.config.get({ location: { directory: global.config } }))
-  const policy = entries
-    .filter((entry) => entry.type === "document")
-    .toReversed()
-    .flatMap((entry) => entry.info.policies ?? [])
-    .findLast((item) => item.action === "experimental.server.pair" && matchesStar.test(item.resource))
-  if (policy?.effect === "deny")
-    return yield* Effect.fail(new Error("Blocked by configuration policy: remote access is turned off"))
-})
-
 export const read = Effect.fn("cli.service-config.read")(function* () {
   const { fs, configFile, legacyConfigFile } = yield* paths
   if (legacyConfigFile) yield* migrateConfig(legacyConfigFile, configFile)
@@ -213,17 +182,11 @@ export const read = Effect.fn("cli.service-config.read")(function* () {
   if (Option.isNone(legacy)) {
     return yield* new InvalidError({ path: configFile, issue: info.failure.message })
   }
-  // Repair the file in place so every reader sees the same route.
-  const { remote: enabled, ...rest } = legacy.value
-  const repaired: Info = enabled ? { ...rest, remote: { route: route() } } : rest
+  // Drop retired remote-access fields from legacy config files.
+  const { remote: _enabled, remoteAccepted: _accepted, ...repaired } = legacy.value
   yield* write(repaired)
   return repaired
 })
-
-// 64 random bits as 16 hex characters, a valid DNS label.
-function route() {
-  return randomBytes(8).toString("hex")
-}
 
 const write = Effect.fn("cli.service-config.write")(function* (value: Info) {
   const { fs, configFile } = yield* paths
@@ -244,31 +207,10 @@ export const password = Effect.fn("cli.service-config.password")(function* (valu
   return next
 })
 
-export const acceptRemote = Effect.fn("cli.service-config.accept-remote")(function* () {
-  yield* write({ ...(yield* read()), remoteAccepted: true })
-})
-
-// Disabling forgets the address, so enabling again issues a new unguessable one. Having had it on counts as
-// accepting remote access.
-const disableRemote = Effect.fnUntraced(function* () {
-  const { remote, ...next } = yield* read()
-  yield* write(remote === undefined ? next : { ...next, remoteAccepted: true })
-})
-
-// Turns remote access on and returns its route, created once and kept so the remote URL survives restarts.
-export const remote = Effect.fn("cli.service-config.remote")(function* () {
-  const existing = yield* read()
-  if (existing.remote) return existing.remote.route
-  const next = route()
-  yield* write({ ...existing, remote: { route: next } })
-  return next
-})
-
 export const get = Effect.fn("cli.service-config.get")(function* (key?: string, name?: string) {
   if (key === undefined) {
     const { password: _password, ...safe } = yield* read()
-    // The route is as sensitive as the password: it is the unguessable half of the remote address.
-    return JSON.stringify(safe.remote === undefined ? safe : { ...safe, remote: {} }, null, 2)
+    return JSON.stringify(safe, null, 2)
   }
   const selected = configKey(key)
   if (selected !== "env" && name !== undefined) throw new Error(`Usage: opencode service get ${selected}`)
@@ -277,7 +219,7 @@ export const get = Effect.fn("cli.service-config.get")(function* (key?: string, 
       return String((yield* read()).disabled ?? false)
     }
     case "remote": {
-      return String((yield* read()).remote !== undefined)
+      return "false"
     }
     case "hostname": {
       return (yield* read()).hostname ?? ""
@@ -311,17 +253,7 @@ export const set = Effect.fn("cli.service-config.set")(function* (key: string, v
       return
     }
     case "remote": {
-      if (value !== "true" && value !== "false") throw new Error("Remote must be true or false")
-      const stopOptions = yield* options()
-      // A tunnel that cannot be created leaves remote access off instead of a service that keeps retrying.
-      if (value === "true") yield* RemoteTunnel.ensure()
-      yield* Service.stop(stopOptions)
-      if (value === "true") {
-        yield* remote()
-        return
-      }
-      yield* disableRemote()
-      return
+      throw new Error("Remote internet tunnelling was removed from GitHub Copilot Code; use local or LAN pairing instead")
     }
     case "hostname": {
       yield* Service.stop(yield* options())
@@ -373,8 +305,6 @@ export const unset = Effect.fn("cli.service-config.unset")(function* (key: strin
       return
     }
     case "remote": {
-      yield* Service.stop(yield* options())
-      yield* disableRemote()
       return
     }
     case "hostname": {

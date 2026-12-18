@@ -15,6 +15,7 @@ import { verifyArtifact, verifySimulationGraph } from "./verify-artifact"
 import { resolveOpencodePty } from "./opencode-pty"
 import { resolveRipgrep } from "./ripgrep"
 import { NativeArch } from "../../../script/native-arch"
+import { stripPeAuthenticode } from "../../../script/strip-pe-signature"
 import { bundledModelsSnapshot, modelsSnapshotPlugin } from "../../core/script/models-snapshot"
 
 const dir = path.resolve(import.meta.dirname, "..")
@@ -132,6 +133,7 @@ const wsReexportPlugin: BunPlugin = {
 }
 
 for (const item of targets) {
+  if (item.os === "win32") await stripEmbeddedNativeSignatures(item.arch)
   const opencodePty = await resolveOpencodePty({
     platform: item.os,
     arch: item.arch,
@@ -272,7 +274,7 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
         name: `@opencode/${name}`,
         version: Script.version,
         license: "MIT",
-        repository: { type: "git", url: "git+https://github.com/anomalyco/opencode.git" },
+        repository: { type: "git", url: "git+https://github.com/RenFontes/github-copilot-code.git" },
         os: [item.os],
         cpu: [item.arch],
         files: [`bin/${executableName}`],
@@ -383,4 +385,14 @@ function targetName(item: (typeof allTargets)[number]) {
   ]
     .filter(Boolean)
     .join("-")
+}
+
+async function stripEmbeddedNativeSignatures(arch: "arm64" | "x64") {
+  const roots = [path.resolve(dir, "../.."), dir]
+  const pattern = `node_modules/.bun/@opentui+core-win32-${arch}@*/node_modules/@opentui/core-win32-${arch}/opentui.dll`
+  for (const root of roots) {
+    for await (const relative of new Bun.Glob(pattern).scan({ cwd: root, onlyFiles: true })) {
+      await stripPeAuthenticode(path.join(root, relative))
+    }
+  }
 }

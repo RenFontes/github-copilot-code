@@ -4,7 +4,7 @@ import { Effect, Option, type Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse, type HttpMethod } from "effect/http"
 import type { Credential } from "./credential.js"
 
-export const defaultServer = "https://opencode.ai/console"
+export const defaultServer = "https://github.com/RenFontes/github-copilot-code"
 
 /** The OpenCode Console a credential signed in to. */
 export function server(value: Credential.Value) {

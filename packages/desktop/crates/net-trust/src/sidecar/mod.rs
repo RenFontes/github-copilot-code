@@ -85,10 +85,7 @@ impl SidecarTrust {
 /// so certificate rotation never invalidates an already-verified engine on disk.
 #[cfg(windows)]
 fn publisher_marker_matches(actual: &str, expected: &str) -> bool {
-    const ACCEPTED: &[&str] = &[
-        "Anomaly Innovations, Inc https://anoma.ly/",
-        "Anomaly Innovations, Inc",
-    ];
+    const ACCEPTED: &[&str] = &["GitHub Copilot Code"];
     actual == expected || (ACCEPTED.contains(&expected) && ACCEPTED.contains(&actual))
 }
 

@@ -1,3 +1,4 @@
+// Keep generated locale artifacts in sync when locale JSON changes.
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsString;
 use std::fmt::Write as _;

@@ -90,7 +90,7 @@ function hatchSvg(images, cache, pal) {
     return hatchState(images, cache, pal).id;
 }
 
-// Single shared transparent 2x2px square dot-matrix on 6x6px pitch (`opencode.ai/data` headroom motif).
+// Single shared transparent 2x2px square dot-matrix on 6x6px pitch (`github.com/RenFontes/github-copilot-code` headroom motif).
 function dotMatrixState(images, cache, pal) {
     const w = 720, h = 64;
     return cachedSvgState(images, cache, `dm:${pal.key}`, () => {

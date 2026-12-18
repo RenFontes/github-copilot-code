@@ -809,7 +809,7 @@
   "rune.sidecar.exitedWithCode": "Akala n uqeddac yeffeɣ s tengalt {{code}}",
   "rune.sidecar.terminatedBySignal": "Akala n uqeddac yeḥbes s tmuli {{signal}}",
   "rune.sidecar.terminatedUnexpectedly": "Akala n uqeddac yeḥbes s wudem ur nettwarǧa ara",
-  "rune.sidecar.unsupportedCpuHint": ". Ma yeḍḍerru waya deg yal asekker, ahat CPU-a d aqbur aṭas i GitHub Copilot Code: https://opencode.ai/docs/troubleshooting#illegal-instruction-at-startup",
+  "rune.sidecar.unsupportedCpuHint": ". Ma yeḍḍerru waya deg yal asekker, ahat CPU-a d aqbur aṭas i GitHub Copilot Code: https://github.com/RenFontes/github-copilot-code",
   "rune.sidecar.startTimedOut": "Ifukk wakud n uraǧu n usekker n umeẓlu n ugilal",
   "rune.sidecar.competing": "Ahat ula d akala-nniḍen n GitHub Copilot Code yettaɛraḍ ad iseqdec ameẓlu adigan n ugilal.",
   "rune.sidecar.retrying": "Asekker n umeẓlu adigan n ugilal tikkelt-nniḍen (aɛraḍ #{{attempt}}). Ahat akala-nniḍen n GitHub Copilot Code yettbeddil-it.",

@@ -1,4 +1,4 @@
-## [API](https://opencode.ai/docs/build/api)
+## [API](https://github.com/RenFontes/github-copilot-code)
 
 OpenCode exposes an HTTP API from its server.
 

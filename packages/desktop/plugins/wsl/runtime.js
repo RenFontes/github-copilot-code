@@ -176,16 +176,31 @@ function validVersion(version) {
     return version === "local" || (/^\d/.test(version) && /^[A-Za-z0-9.+-]+$/.test(version));
 }
 
-// The managed CLI installer, which also puts it on the shell's PATH, then a check that what it
-// installed runs.
+// Downloads GitHub Copilot Code's own Linux CLI asset from this fork's GitHub Release and puts
+// it on the shell's PATH under ~/.opencode/bin/opencode, then checks that it runs.
 runtime.installScript = function installScript(version) {
-    if (!validVersion(version)) {
+    if (!validVersion(version) || version === "local") {
         return null;
     }
     return (
-        "set -eu\ncurl -fsSL https://raw.githubusercontent.com/anomalyco/opencode/v2/install | bash -s -- --version " +
+        "set -eu\numask 077\n" +
+        "arch=$(uname -m)\n" +
+        'case "$arch" in aarch64|arm64) target=linux-arm64 ;; *) target=linux-x64-baseline ;; esac\n' +
+        'url="https://github.com/RenFontes/github-copilot-code/releases/download/v' +
         runtime.quote(version) +
-        '\n"$HOME/.opencode/bin/opencode" --version >/dev/null\n'
+        '/github-copilot-code-cli-${target}.tgz"\n' +
+        'stage=$(mktemp -d)\n' +
+        "trap 'rm -rf \"$stage\"' EXIT\n" +
+        'if command -v curl >/dev/null 2>&1; then\n' +
+        '  curl -fsSL --connect-timeout 15 --max-time 300 "$url" -o "$stage/cli.tgz"\n' +
+        "else\n" +
+        '  wget -T 300 -O "$stage/cli.tgz" "$url"\n' +
+        "fi\n" +
+        'tar -xzf "$stage/cli.tgz" -C "$stage"\n' +
+        'mkdir -p "$HOME/.opencode/bin"\n' +
+        'mv "$stage/package/bin/opencode" "$HOME/.opencode/bin/opencode"\n' +
+        'chmod 755 "$HOME/.opencode/bin/opencode"\n' +
+        '"$HOME/.opencode/bin/opencode" --version >/dev/null\n'
     );
 };
 

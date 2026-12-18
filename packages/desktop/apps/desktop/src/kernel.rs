@@ -237,8 +237,6 @@ pub fn build() -> Kernel<App> {
     b.with_feature(&crate::line_comments::AnnotationsFeature);
     b.with_feature(&crate::attachments::ComposerInputFeature);
     b.with_feature(&crate::connect::ConnectFeature);
-    #[cfg(not(target_arch = "wasm32"))]
-    b.with_feature(&crate::dictation::DictationFeature);
     b.with_feature(&crate::files::FilesFeature);
     b.with_feature(&crate::find::FindFeature);
     b.with_feature(&crate::free_limit::FreeLimitFeature);
@@ -427,7 +425,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
         .after("servers.health");
     // Precaution: `launch.poll` mutates `source`, `tabs`, `route`, `sessions`, `projects`, and `transcripts`.
     b.schedule(stage::INGEST_SERVERS, "launch.poll", |s, _, tx| crate::launch::poll(s, tx))
-        .after(if cfg!(target_arch = "wasm32") { "project_switcher.poll" } else { "dictation.poll" })
+        .after("project_switcher.poll")
         .per_server(|s, _, tx| { crate::launch::poll(s, tx); false });
     // Known: `launch.trace` observes `rune::marks` emitted by `launch.poll`.
     b.schedule(stage::INGEST_SERVERS, "launch.trace", |_, _, tx| { crate::launch::trace::poll(tx); false })

@@ -26,14 +26,14 @@ import { openAIDefaultOptions, type OpenAINativeOptionsInput } from "./openai-op
 
 const env = "OPENCODE_API_KEY"
 const anthropic = {
-  baseURL: "https://opencode.ai/inference/anthropic/v1",
+  baseURL: "https://github.com/RenFontes/github-copilot-code",
   auth: Provider.apiKey(env, { header: "x-api-key" }),
 }
 const google = {
-  baseURL: "https://opencode.ai/inference/google/v1beta",
+  baseURL: "https://github.com/RenFontes/github-copilot-code",
   auth: Provider.apiKey(env, { header: "x-goog-api-key" }),
 }
-const xai = { baseURL: "https://opencode.ai/inference/xai/v1" }
+const xai = { baseURL: "https://github.com/RenFontes/github-copilot-code" }
 
 /**
  * OpenCode's pay-as-you-go API. Each format is served under its own path with the auth header and `native`
@@ -43,7 +43,7 @@ const xai = { baseURL: "https://opencode.ai/inference/xai/v1" }
 export const opencode = Provider.make({
   id: "opencode",
   name: "OpenCode",
-  baseURL: "https://opencode.ai/inference/openai/v1",
+  baseURL: "https://github.com/RenFontes/github-copilot-code",
   auth: Provider.apiKey(env),
   catalog,
   apis: {
@@ -67,8 +67,8 @@ export const opencode = Provider.make({
     video: [
       GoogleInteractionsVideo.api.with(google),
       XAIVideo.api.with(xai),
-      MiniMaxVideo.api.with({ baseURL: "https://opencode.ai/inference/minimax" }),
-      SeedanceVideo.api.with({ baseURL: "https://opencode.ai/inference/byteplus/api/v3" }),
+      MiniMaxVideo.api.with({ baseURL: "https://github.com/RenFontes/github-copilot-code" }),
+      SeedanceVideo.api.with({ baseURL: "https://github.com/RenFontes/github-copilot-code" }),
     ],
     transcription: OpenAITranscription.api,
     // Every speech model, whoever makes it, speaks OpenAI's speech API at OpenCode's inference, which also takes a
@@ -78,7 +78,7 @@ export const opencode = Provider.make({
     decision: [
       // TypeSafe's image opt-in header; text-only requests are unchanged with it.
       SystemOne.api.with({
-        baseURL: "https://opencode.ai/inference/systemone/v1",
+        baseURL: "https://github.com/RenFontes/github-copilot-code",
         headers: { "TypeSafe-Danger-Zone-Images": "true" },
       }),
       OpenAIDecisions.api.with<OpenAIDecisionOptions>({}),

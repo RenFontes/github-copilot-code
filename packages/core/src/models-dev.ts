@@ -914,7 +914,7 @@ const Cache = Schema.Struct({
   base: Schema.String,
   dateCosts: Schema.Array(DateCostSchema),
 })
-const defaultSource = "https://models.opencode.ai"
+const defaultSource = "https://github.com/RenFontes/github-copilot-code"
 
 // The experimental v2 API, limited to the model types opencode keeps, with the hidden OpenAI subscription lists included.
 export const catalogPath = `/experimental/v2.0/api.json?type=${TYPES.join(",")}&include=${OPENAI_SUBSCRIPTIONS.join(",")}`

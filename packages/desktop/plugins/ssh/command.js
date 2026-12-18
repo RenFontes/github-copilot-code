@@ -494,24 +494,20 @@ command.PROBE_SCRIPT =
 const ARCHIVES = Object.freeze({
     "linux-x64-baseline": true,
     "linux-arm64": true,
-    "darwin-x64-baseline": true,
-    "darwin-arm64": true,
-    "linux-x64-baseline-musl": true,
-    "linux-arm64-musl": true,
 });
 
 command.archiveUrl = function archiveUrl(target, version) {
-    if (!hasOwn(ARCHIVES, target)) {
+    if (!hasOwn(ARCHIVES, target) || !command.validVersion(version) || version === "local") {
         return null;
     }
-    return `https://registry.npmjs.org/@opencode/cli-${target}/-/cli-${target}-${version}.tgz`;
+    return `https://github.com/RenFontes/github-copilot-code/releases/download/v${version}/github-copilot-code-cli-${target}.tgz`;
 };
 
 command.latestMetadataUrl = function latestMetadataUrl(target) {
     if (!hasOwn(ARCHIVES, target)) {
         return null;
     }
-    return `https://registry.npmjs.org/@opencode/cli-${target}/latest`;
+    return "https://api.github.com/repos/RenFontes/github-copilot-code/releases/latest";
 };
 
 // Installs the CLI from `url` into this app's own folder on the host, checking that it runs.

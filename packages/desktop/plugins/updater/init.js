@@ -451,35 +451,8 @@ module.exports = plugin.defineWindow((ctx) => {
         } else if (effect.type === "open") {
             Dialog.Open("release", { highlights: effect.content.highlights });
         } else if (effect.type === "load") {
-            timer = task.delay(effect.timeout, () => {
-                timer = null;
-                dispatchWhatsNew({ type: "load.timed-out" });
-            });
-            task.spawn(async () => {
-                try {
-                    const wn = getWhatsNew();
-                    const res = await Http.FetchAsync({
-                        url: wn.CHANGELOG_URL,
-                        headers: { Accept: "application/json" },
-                        timeout: effect.timeout,
-                    });
-                    if (!res || !res.ok) {
-                        dispatchWhatsNew({ type: "load.failed" });
-                        return;
-                    }
-                    const resolved = wn.resolve(res.json, effect.version, effect.previousVersion, effect.previousTag);
-                    dispatchWhatsNew({
-                        type: "loaded",
-                        tag: resolved.tag,
-                        published: resolved.published,
-                        content: {
-                            highlights: resolved.highlights,
-                        },
-                    });
-                } catch (_err) {
-                    dispatchWhatsNew({ type: "load.failed" });
-                }
-            });
+            // GitHub Copilot Code never fetches upstream changelog data.
+            dispatchWhatsNew({ type: "load.failed" });
         }
     }
 

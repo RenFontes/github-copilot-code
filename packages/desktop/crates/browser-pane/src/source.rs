@@ -27,11 +27,12 @@ const MAX_HISTORY_LOOKBACK: u64 = 16;
 /// Total wall-clock budget for scanning immutable history manifests.
 const HISTORY_DEADLINE: Duration = Duration::from_secs(10);
 
-/// The index's URL: `https://`, `http://` (loopback only, unless the trust rule is a publisher or
-/// hashes), or `file:`. Set when the app is built (`OPENCODE_BROWSER_ENGINE_SOURCE`).
+/// The index's URL. GitHub Copilot Code carries its Browser Engine archive under
+/// `<exe dir>/engines/browser-engine/` and resolves it locally at runtime; no network source is
+/// compiled into release builds.
 pub const SOURCE: &str = match option_env!("OPENCODE_BROWSER_ENGINE_SOURCE") {
     Some(s) => s,
-    None => DEV_SOURCE,
+    None => "",
 };
 /// Which engine archives install (`OPENCODE_BROWSER_ENGINE_TRUST`, set when the app is built):
 /// - `publisher:<name>`: every program and library in it is signed by `<name>`.
@@ -39,7 +40,7 @@ pub const SOURCE: &str = match option_env!("OPENCODE_BROWSER_ENGINE_SOURCE") {
 /// - `local`: whatever a loopback or `file:` source lists, checked against size and SHA-256.
 pub const TRUST: &str = match option_env!("OPENCODE_BROWSER_ENGINE_TRUST") {
     Some(t) => t,
-    None => DEV_TRUST,
+    None => "",
 };
 
 /// Optional separate trust rule for the CEF runtime archive (`OPENCODE_BROWSER_CEF_TRUST`).
@@ -50,64 +51,16 @@ pub const CEF_TRUST: &str = match option_env!("OPENCODE_BROWSER_CEF_TRUST") {
     None => "",
 };
 
-const RELEASE_SOURCE: &str = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-    Some(ch) if matches!(ch.as_bytes(), b"stable" | b"latest") => {
-        "https://opencode.ai/update/api/latest/browser-engine/opencode"
+/// Locates the bundled engine manifest beside the executable and returns its `file:` URL.
+fn bundled_source() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let index = exe.parent()?.join("engines").join("browser-engine").join("index.json");
+    if !index.is_file() {
+        return None;
     }
-    Some(ch) if matches!(ch.as_bytes(), b"dev") => {
-        "https://opencode.ai/update/api/dev/browser-engine/opencode"
-    }
-    Some(ch) if matches!(ch.as_bytes(), b"beta") => "",
-    None => {
-        if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/browser-engine/opencode"
-        } else {
-            ""
-        }
-    }
-    Some(ch) if matches!(ch.as_bytes(), b"" | b"local") => {
-        if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/browser-engine/opencode"
-        } else {
-            ""
-        }
-    }
-    Some(_) => panic!(
-        "unknown OPENCODE_RUNE_BUILD_CHANNEL; expected 'dev', 'stable', 'latest', 'beta', or 'local'"
-    ),
-};
-const _: &str = RELEASE_SOURCE;
-
-/// Windows, a debug build: `bun apps/browser-engine/scripts/serve.ts` serves a local package here.
-#[cfg(all(windows, debug_assertions))]
-const DEV_SOURCE: &str = "http://127.0.0.1:47981/index.json";
-#[cfg(all(windows, debug_assertions))]
-const DEV_TRUST: &str = "local";
-/// Windows release builds verify every `.exe` and `.dll` against the app's Authenticode signer.
-#[cfg(all(windows, not(debug_assertions)))]
-const DEV_SOURCE: &str = RELEASE_SOURCE;
-#[cfg(all(windows, not(debug_assertions)))]
-const DEV_TRUST: &str = "publisher:Anomaly Innovations, Inc https://anoma.ly/";
-/// macOS (arm64 and x64) verifies the engine bundle against the Developer ID team (`SEER_TEAM_ID`).
-#[cfg(target_os = "macos")]
-const DEV_SOURCE: &str = RELEASE_SOURCE;
-#[cfg(target_os = "macos")]
-const DEV_TRUST: &str = "publisher:5NZ4Q7NXJ4";
-/// Linux x86_64 archives are unsigned; release builds pin `OPENCODE_BROWSER_ENGINE_TRUST` to `sha256:<hex>`.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const DEV_SOURCE: &str = RELEASE_SOURCE;
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const DEV_TRUST: &str = "";
-/// Linux aarch64 archives are unsigned; release builds pin `OPENCODE_BROWSER_ENGINE_TRUST` to `sha256:<hex>`.
-#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-const DEV_SOURCE: &str = RELEASE_SOURCE;
-#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-const DEV_TRUST: &str = "";
-/// Targets without a published engine.
-#[cfg(not(any(windows, target_os = "macos", all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))))]
-const DEV_SOURCE: &str = "";
-#[cfg(not(any(windows, target_os = "macos", all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))))]
-const DEV_TRUST: &str = "";
+    let path = index.to_string_lossy().replace('\\', "/");
+    Some(if path.starts_with('/') { format!("file://{path}") } else { format!("file:///{path}") })
+}
 
 /// This platform's target in the index (audited directly by `.github/release/opencode-rune-check-engine.sh`).
 const TARGET: &str = if cfg!(all(windows, target_arch = "aarch64")) {
@@ -156,11 +109,17 @@ pub(crate) struct Release {
     pub payload: Payload,
 }
 
-/// The engine source and trust rule in force: the build's, or in debug builds the env overrides.
+/// The engine source and trust rule in force: the bundled manifest beside the executable, else
+/// the build's source/trust or, in debug builds, the env overrides.
 fn inputs() -> (String, String) {
+    let bundled = bundled_source();
     (
-        debug_env_string("OPENCODE_BROWSER_ENGINE_SOURCE").unwrap_or_else(|| SOURCE.to_owned()),
-        debug_env_string("OPENCODE_BROWSER_ENGINE_TRUST").unwrap_or_else(|| TRUST.to_owned()),
+        debug_env_string("OPENCODE_BROWSER_ENGINE_SOURCE")
+            .or_else(|| bundled.clone())
+            .unwrap_or_else(|| SOURCE.to_owned()),
+        debug_env_string("OPENCODE_BROWSER_ENGINE_TRUST")
+            .or_else(|| bundled.map(|_| "local".to_owned()))
+            .unwrap_or_else(|| TRUST.to_owned()),
     )
 }
 

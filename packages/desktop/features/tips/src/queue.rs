@@ -16,65 +16,49 @@ pub const FIRST_TIP_DELAY_MS: i64 = 60 * 60 * 1000;
 /// `model.ts` `STARTUP_DELAY`, in the clock's seconds.
 pub const STARTUP_DELAY: f64 = 2.0 * 60.0;
 
-/// One of `model.ts`'s tips, in its order, which is their priority.
+/// GitHub Copilot Code keeps only the browser-extension tip; Hex and mobile-app tips were removed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tip {
     Browse,
-    Hex,
-    Mobile,
 }
 
-pub const TIPS: [Tip; 3] = [Tip::Browse, Tip::Hex, Tip::Mobile];
+pub const TIPS: [Tip; 1] = [Tip::Browse];
 
 impl Tip {
     pub fn id(self) -> &'static str {
         match self {
             Tip::Browse => "browse",
-            Tip::Hex => "hex",
-            Tip::Mobile => "mobile",
         }
     }
 
     pub fn title(self) -> &'static str {
         match self {
             Tip::Browse => opencode_i18n::t!("tips.browse.title"),
-            Tip::Hex => opencode_i18n::t!("tips.hex.title"),
-            Tip::Mobile => opencode_i18n::t!("rune.tips.mobile.title"),
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
             Tip::Browse => opencode_i18n::t!("tips.browse.description"),
-            Tip::Hex => opencode_i18n::t!("tips.hex.description"),
-            Tip::Mobile => opencode_i18n::t!("rune.tips.mobile.description"),
         }
     }
 
     pub fn install(self) -> &'static str {
         match self {
-            Tip::Browse | Tip::Mobile => opencode_i18n::t!("tips.browse.install"),
-            Tip::Hex => opencode_i18n::t!("tips.hex.install"),
+            Tip::Browse => opencode_i18n::t!("tips.browse.install"),
         }
     }
 
     /// What its button opens.
     pub fn url(self) -> &'static str {
         match self {
-            Tip::Browse => "https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg?utm_source=opencode-desktop&utm_campaign=tip-browse",
-            // anoma.ly/hex 404s with a query string; the trailing slash is required.
-            Tip::Hex => "https://anoma.ly/hex/?utm_source=opencode-desktop&utm_campaign=tip-hex",
-            Tip::Mobile => "https://opencode.ai/mobile?utm_source=opencode-desktop&utm_campaign=tip-mobile",
+            Tip::Browse => "https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg?utm_source=github-copilot-code&utm_campaign=tip-browse",
         }
     }
 
-    /// Desktop has no local install check for the phone app.
-    /// Matches `packages/app/src/tips/model.ts` (`#64583` suppresses Hex on `(hover: none)` devices).
     fn applies(self, installed: &Installed) -> bool {
         match self {
             Tip::Browse => !installed.browse,
-            Tip::Hex => !installed.touch && installed.hex == Some(false),
-            Tip::Mobile => !installed.touch && !cfg!(target_arch = "wasm32"),
         }
     }
 }
@@ -159,7 +143,7 @@ pub enum Sync {
 pub enum Phase {
     #[default]
     Idle,
-    /// User activity asked whether a tip is due; waits only while `browse` or `hex` is still unknown.
+    /// User activity asked whether a tip is due; waits only while `browse` is still unknown.
     Checking,
     /// This window shows `tip` in toast `toast`, holding the claim until it leaves this phase.
     Showing { tip: Tip, toast: u64, _claim: Claim },
@@ -184,10 +168,6 @@ pub struct Poll {
     pub history: History,
     /// Whether the server's MCP list has a `browse` server; `None` until it's listed.
     pub browse_installed: Option<bool>,
-    /// The launch's local Hex check; unknown until the worker finishes.
-    pub hex_installed: Option<bool>,
-    /// True on touch-only (`hover: none`) devices where the desktop Hex tip does not apply (#64583).
-    pub touch: bool,
     pub online: bool,
     /// The window is focused and shown (`document.hasFocus() && !document.hidden`).
     pub open: bool,
@@ -198,8 +178,6 @@ pub struct Poll {
 
 pub struct Installed {
     pub browse: bool,
-    pub hex: Option<bool>,
-    pub touch: bool,
 }
 
 pub enum Event {
@@ -215,7 +193,6 @@ pub enum Event {
 #[derive(Debug, PartialEq)]
 pub enum Effect {
     SyncMcp,
-    CheckHex,
     /// Shows `tip` if no other window holds the [`Claim`], then writes `history` when given.
     Show { tip: Tip, history: Option<History> },
     Hide(u64),
@@ -256,15 +233,9 @@ fn polled(state: &mut State, poll: Poll) -> Vec<Effect> {
         State::Starting { until } if poll.clock + 1e-3 < *until || !poll.acted => vec![],
         State::Starting { .. } => {
             // Past the startup quiet window, checked on the person's next input, focus or route
-            // change instead of a timer. Browse can show once listed; Hex waits for an explicit false
-            // and is skipped on touch-only devices (#64583).
-            let check_hex = !poll.touch && poll.hex_installed.is_none();
+            // change instead of a timer. Browse can show once listed.
             *state = State::Awake { sync: Sync::Offline, phase: Phase::Checking };
-            let mut effects = polled(state, poll);
-            if check_hex {
-                effects.push(Effect::CheckHex);
-            }
-            effects
+            polled(state, poll)
         }
         State::Awake { sync, phase } => {
             let mut effects = Vec::new();
@@ -282,17 +253,13 @@ fn polled(state: &mut State, poll: Poll) -> Vec<Effect> {
                 effects.push(Effect::SyncMcp);
             }
             let Some(browse) = poll.browse_installed else { return effects };
-            let selected = select(&poll.history, poll.now, &Installed { browse, hex: poll.hex_installed, touch: poll.touch });
+            let selected = select(&poll.history, poll.now, &Installed { browse });
             if let Phase::Showing { tip, toast, .. } = phase {
                 if selected == Some(*tip) {
                     return effects;
                 }
                 effects.push(Effect::Hide(*toast));
                 *phase = Phase::Idle;
-                return effects;
-            }
-            // A dismissed Browse tip can leave Mobile next while the higher-priority Hex check is pending.
-            if selected != Some(Tip::Browse) && !poll.touch && poll.hex_installed.is_none() {
                 return effects;
             }
             *phase = Phase::Idle;

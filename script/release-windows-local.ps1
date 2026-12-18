@@ -13,7 +13,8 @@ param(
     [string]$BuildRoot = "",
     [switch]$NoUpload,
     [switch]$SkipCli,
-    [switch]$SkipDesktop
+    [switch]$SkipDesktop,
+    [switch]$SkipLinuxCli
 )
 
 $ErrorActionPreference = "Stop"
@@ -76,6 +77,36 @@ if (-not $SkipCli) {
 }
 if (-not (Test-Path $cli)) { throw "Built CLI not found at $cli" }
 
+if (-not $SkipLinuxCli) {
+    Write-Host "`n[1b/5] Building Linux CLI assets for WSL and SSH plugins..."
+    $linuxDist = Join-Path $BuildRoot "linux-cli-dist"
+    $linuxStageRoot = Join-Path $OutDir "linux-cli-stage"
+    foreach ($linuxTarget in @("linux-x64-baseline", "linux-arm64")) {
+        $prevTarget = $env:OPENCODE_TARGET
+        $env:OPENCODE_TARGET = $linuxTarget
+        Push-Location (Join-Path $root "packages\cli")
+        try {
+            & bun run build -- --skip-web-ui "--outdir=$linuxDist"
+            if ($LASTEXITCODE -ne 0) { throw "Linux CLI build failed ($linuxTarget)" }
+        } finally {
+            Pop-Location
+            $env:OPENCODE_TARGET = $prevTarget
+        }
+        $linuxBin = Join-Path $linuxDist "cli-$linuxTarget\bin\opencode"
+        if (-not (Test-Path $linuxBin)) { throw "Built Linux CLI not found at $linuxBin" }
+        Remove-Item -Recurse -Force $linuxStageRoot -ErrorAction SilentlyContinue
+        $linuxBinDir = Join-Path $linuxStageRoot "package\bin"
+        New-Item -ItemType Directory -Force -Path $linuxBinDir | Out-Null
+        Copy-Item $linuxBin (Join-Path $linuxBinDir "opencode") -Force
+        $tgz = Join-Path $artifacts "github-copilot-code-cli-$linuxTarget.tgz"
+        if (Test-Path $tgz) { Remove-Item $tgz -Force }
+        $tar = Join-Path $env:SystemRoot "System32\tar.exe"
+        & $tar -czf $tgz -C $linuxStageRoot "package"
+        if ($LASTEXITCODE -ne 0) { throw "packaging Linux CLI failed ($linuxTarget)" }
+    }
+    Remove-Item -Recurse -Force $linuxStageRoot -ErrorAction SilentlyContinue
+}
+
 if (-not $SkipDesktop) {
     Write-Host "`n[2/5] Building Windows desktop (Cargo release-thin; this is the slow step the first time)..."
     Push-Location (Join-Path $root "packages\desktop")
@@ -94,6 +125,52 @@ Write-Host "`n[3/5] Assembling portable build and installer payload..."
 Copy-Item $cli (Join-Path $stage "opencode-cli.exe") -Force
 Set-Content -Path (Join-Path $stage "opencode-cli.version") -Value $version -Encoding ascii
 
+# Bundle the Browser Engine (CEF) and Office Engine archives beside the executable. The app loads
+# them from <exe dir>/engines/<engine>/index.json using a file: source and never contacts opencode.ai.
+$engineCache = Join-Path $BuildRoot "engines-cache"
+$browserArchive = Join-Path $engineCache "browser-engine.tar.zst"
+$officeArchive = Join-Path $engineCache "office-engine.tar.zst"
+if (-not (Test-Path $browserArchive)) { throw "Missing bundled Browser Engine archive at $browserArchive" }
+if (-not (Test-Path $officeArchive)) { throw "Missing bundled Office Engine archive at $officeArchive" }
+$enginesRoot = Join-Path $stage "engines"
+Remove-Item -Recurse -Force $enginesRoot -ErrorAction SilentlyContinue
+$browserDir = Join-Path $enginesRoot "browser-engine"
+$officeDir = Join-Path $enginesRoot "office-engine"
+New-Item -ItemType Directory -Force -Path $browserDir, $officeDir | Out-Null
+Copy-Item $browserArchive (Join-Path $browserDir "browser-engine.tar.zst") -Force
+Copy-Item $officeArchive (Join-Path $officeDir "office-engine.tar.zst") -Force
+$browserInfo = [ordered]@{
+    schema = 1
+    artifact = "browser-engine"
+    release = [ordered]@{
+        version = "158.0.7-67"
+        targets = [ordered]@{
+            "windows-x64" = [ordered]@{
+                url = "browser-engine.tar.zst"
+                size = (Get-Item (Join-Path $browserDir "browser-engine.tar.zst")).Length
+                sha256 = (Get-FileHash -Algorithm SHA256 (Join-Path $browserDir "browser-engine.tar.zst")).Hash.ToLowerInvariant()
+            }
+        }
+    }
+}
+$officeInfo = [ordered]@{
+    schema = 1
+    artifact = "office-engine"
+    release = [ordered]@{
+        version = "0.5.1-11"
+        targets = [ordered]@{
+            "windows-x64" = [ordered]@{
+                url = "office-engine.tar.zst"
+                size = (Get-Item (Join-Path $officeDir "office-engine.tar.zst")).Length
+                sha256 = (Get-FileHash -Algorithm SHA256 (Join-Path $officeDir "office-engine.tar.zst")).Hash.ToLowerInvariant()
+            }
+        }
+    }
+}
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[IO.File]::WriteAllText((Join-Path $browserDir "index.json"), ($browserInfo | ConvertTo-Json -Depth 8), $utf8NoBom)
+[IO.File]::WriteAllText((Join-Path $officeDir "index.json"), ($officeInfo | ConvertTo-Json -Depth 8), $utf8NoBom)
+
 Remove-Item -Recurse -Force $portableDir -ErrorAction SilentlyContinue
 Copy-Item $stage $portableDir -Recurse
 Rename-Item (Join-Path $portableDir "opencode-desktop.exe") "github-copilot-code-desktop.exe"
@@ -110,6 +187,9 @@ No installation is required.
 
 This fork only supports GitHub Copilot provider subscriptions.
 On first launch, sign in with GitHub Copilot in the Connect dialog.
+
+The browser engine and Office viewer engine are bundled under the engines folder; no OpenCode
+update, telemetry, tunnel, or dictation services are used.
 "@
 $readme | Set-Content -Path (Join-Path $portableDir "README-PORTABLE.txt") -Encoding utf8
 
@@ -153,6 +233,10 @@ $lines = Get-ChildItem $artifacts -File | Where-Object { $_.Name -ne "SHA256SUMS
 $lines | Set-Content (Join-Path $artifacts "SHA256SUMS.txt") -Encoding ascii
 Get-ChildItem $artifacts -File | Format-Table Name, @{ Label = "MB"; Expression = { [math]::Round($_.Length / 1MB, 1) } }
 
+Write-Host "`nAuditing runtime sources and packaged binaries for OpenCode/Anomaly hosts..."
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "script\audit-no-opencode.ps1") -Stage $stage
+if ($LASTEXITCODE -ne 0) { throw "OpenCode/Anomaly egress audit failed" }
+
 if ($NoUpload) {
     Write-Host "`nDone (not uploaded; -NoUpload). Artifacts: $artifacts"
     exit 0
@@ -189,7 +273,10 @@ Windows x64 desktop client forked from OpenCode, limited to GitHub Copilot subsc
 ## Downloads
 - **Installer:** ``GitHub-Copilot-Code-$version-win-x64-setup.exe``
 - **Portable (no install):** ``GitHub-Copilot-Code-$version-win-x64-portable.zip`` — extract anywhere and run ``github-copilot-code-desktop.exe``.
+- ``github-copilot-code-cli-linux-x64-baseline.tgz`` and ``github-copilot-code-cli-linux-arm64.tgz``: Linux CLI assets used by the WSL and SSH plugins.
 - ``SHA256SUMS.txt`` for checksums.
+
+The Windows downloads bundle both the browser engine (CEF) and Office viewer engine.
 "@
     $notesPath = Join-Path $OutDir "release-notes.md"
     $notes | Set-Content -Path $notesPath -Encoding utf8

@@ -164,17 +164,11 @@ pub fn cli() -> Option<Cli> {
     })
 }
 
-/// The browser and office engines' folders (installed versions, profiles, sockets), shared
-/// with every Rune app: beside this app's, so `RUNE_DIRS_ROOT` moves them too.
+/// The browser and office engines' folders (installed versions, profiles, sockets), kept beside
+/// this app's own folders so `RUNE_DIRS_ROOT` moves them too and upstream OpenCode never sees them.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn engine() -> Option<AppDirs> {
-    Some(app()?.sibling("co.anomaly.opencode"))
-}
-
-/// The folder the Hex dictation app writes its endpoint file to.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn hex_support() -> Option<PathBuf> {
-    Some(app()?.sibling("hex").data().to_owned())
+    Some(app()?.sibling("github-copilot-code.engines"))
 }
 
 /// Where Export saves a session or debug logs.

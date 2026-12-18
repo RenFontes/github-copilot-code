@@ -27,11 +27,12 @@ const MAX_HISTORY_LOOKBACK: u64 = 16;
 #[cfg(not(target_arch = "wasm32"))]
 const HISTORY_DEADLINE: Duration = Duration::from_secs(10);
 
-/// The index's URL: `https://`, `http://` (loopback only, unless the trust rule is a publisher or
-/// hashes), or `file:`. Set when the app is built (`OPENCODE_OFFICE_ENGINE_SOURCE`).
+/// The index's URL. GitHub Copilot Code carries its Office Engine archive under
+/// `<exe dir>/engines/office-engine/` and resolves it locally at runtime; no network source is
+/// compiled into release builds.
 pub const SOURCE: &str = match option_env!("OPENCODE_OFFICE_ENGINE_SOURCE") {
     Some(s) => s,
-    None => DEV_SOURCE,
+    None => "",
 };
 
 /// Which archives install (`OPENCODE_OFFICE_ENGINE_TRUST`, set when the app is built):
@@ -40,66 +41,20 @@ pub const SOURCE: &str = match option_env!("OPENCODE_OFFICE_ENGINE_SOURCE") {
 /// - `local`: whatever a loopback or `file:` source lists, checked against size and SHA-256.
 pub const TRUST: &str = match option_env!("OPENCODE_OFFICE_ENGINE_TRUST") {
     Some(t) => t,
-    None => DEV_TRUST,
+    None => "",
 };
 
-const RELEASE_SOURCE: &str = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-    Some(ch) if matches!(ch.as_bytes(), b"stable" | b"latest") => {
-        "https://opencode.ai/update/api/latest/office-engine/opencode"
+/// Locates the bundled engine manifest beside the executable and returns its `file:` URL.
+#[cfg(not(target_arch = "wasm32"))]
+fn bundled_source() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let index = exe.parent()?.join("engines").join("office-engine").join("index.json");
+    if !index.is_file() {
+        return None;
     }
-    Some(ch) if matches!(ch.as_bytes(), b"dev") => {
-        "https://opencode.ai/update/api/dev/office-engine/opencode"
-    }
-    Some(ch) if matches!(ch.as_bytes(), b"beta") => "",
-    None => {
-        if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/office-engine/opencode"
-        } else {
-            ""
-        }
-    }
-    Some(ch) if matches!(ch.as_bytes(), b"" | b"local") => {
-        if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/office-engine/opencode"
-        } else {
-            ""
-        }
-    }
-    Some(_) => panic!(
-        "unknown OPENCODE_RUNE_BUILD_CHANNEL; expected 'dev', 'stable', 'latest', 'beta', or 'local'"
-    ),
-};
-const _: &str = RELEASE_SOURCE;
-
-#[cfg(all(windows, debug_assertions))]
-const DEV_SOURCE: &str = "http://127.0.0.1:47982/index.json";
-#[cfg(all(windows, debug_assertions))]
-const DEV_TRUST: &str = "local";
-
-#[cfg(all(windows, not(debug_assertions)))]
-const DEV_SOURCE: &str = RELEASE_SOURCE;
-#[cfg(all(windows, not(debug_assertions)))]
-const DEV_TRUST: &str = "publisher:Anomaly Innovations, Inc https://anoma.ly/";
-
-#[cfg(target_os = "macos")]
-const DEV_SOURCE: &str = RELEASE_SOURCE;
-#[cfg(target_os = "macos")]
-const DEV_TRUST: &str = "publisher:5NZ4Q7NXJ4";
-
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const DEV_SOURCE: &str = RELEASE_SOURCE;
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const DEV_TRUST: &str = "";
-
-#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-const DEV_SOURCE: &str = RELEASE_SOURCE;
-#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-const DEV_TRUST: &str = "";
-
-#[cfg(not(any(windows, target_os = "macos", all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))))]
-const DEV_SOURCE: &str = "";
-#[cfg(not(any(windows, target_os = "macos", all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))))]
-const DEV_TRUST: &str = "";
+    let path = index.to_string_lossy().replace('\\', "/");
+    Some(if path.starts_with('/') { format!("file://{path}") } else { format!("file:///{path}") })
+}
 
 /// This platform's target in the release index (audited directly by `.github/release/opencode-rune-check-office.sh`).
 const TARGET: &str = if cfg!(all(windows, target_arch = "aarch64")) {
@@ -133,9 +88,17 @@ fn inputs() -> (String, String) {
     let runtime = net_trust::sidecar::debug_env_string;
     #[cfg(target_arch = "wasm32")]
     let runtime = |_: &str| None::<String>;
+    #[cfg(not(target_arch = "wasm32"))]
+    let bundled = bundled_source();
+    #[cfg(target_arch = "wasm32")]
+    let bundled: Option<String> = None;
     (
-        runtime("OPENCODE_OFFICE_ENGINE_SOURCE").unwrap_or_else(|| SOURCE.to_owned()),
-        runtime("OPENCODE_OFFICE_ENGINE_TRUST").unwrap_or_else(|| TRUST.to_owned()),
+        runtime("OPENCODE_OFFICE_ENGINE_SOURCE")
+            .or_else(|| bundled.clone())
+            .unwrap_or_else(|| SOURCE.to_owned()),
+        runtime("OPENCODE_OFFICE_ENGINE_TRUST")
+            .or_else(|| bundled.map(|_| "local".to_owned()))
+            .unwrap_or_else(|| TRUST.to_owned()),
     )
 }
 

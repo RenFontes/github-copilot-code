@@ -8,7 +8,7 @@ use crate::{App, Route};
 use super::GO_LIMIT;
 
 const GO_ACCESS_MSG: &str = "An active OpenCode Go subscription is required.";
-const GO_CONSOLE_URL: &str = "https://opencode.ai/console/wrk_go";
+const GO_CONSOLE_URL: &str = "https://github.com/RenFontes/github-copilot-code";
 
 fn go_action(kind: &str, path: &str) -> Value {
     json!({ "kind": kind, "url": format!("{GO_CONSOLE_URL}{path}") })

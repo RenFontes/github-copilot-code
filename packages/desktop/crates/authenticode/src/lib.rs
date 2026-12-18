@@ -7,11 +7,9 @@ use std::path::Path;
 
 pub use rune_update::authenticode::{policy_matches, verify_embedded_signer, verify_file};
 
-/// Primary Azure Artifact Signing publisher CN currently emitted on signed releases.
-pub const LEGACY_PUBLISHER: &str = "Anomaly Innovations, Inc https://anoma.ly/";
-/// Clean publisher CN accepted alongside [`LEGACY_PUBLISHER`] during cert rotation.
-pub const CLEAN_PUBLISHER: &str = "Anomaly Innovations, Inc";
-/// All publisher CNs trusted for Anomaly Innovations signed binaries.
+/// Publisher allowed for self-update verification; updates are disabled in GitHub Copilot Code.
+pub const LEGACY_PUBLISHER: &str = "GitHub Copilot Code";
+pub const CLEAN_PUBLISHER: &str = "GitHub Copilot Code";
 pub const ACCEPTED_PUBLISHERS: &[&str] = &[LEGACY_PUBLISHER, CLEAN_PUBLISHER];
 
 /// Either Anomaly publisher satisfies an Anomaly rule. Other publishers must match exactly.

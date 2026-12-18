@@ -344,13 +344,7 @@ const QWEN_TARGETS = ["system", "messages"] as const
 
 const gzipProviders = new Set<string>([Provider.ID.opencode, "opencode-go"])
 
-const isOpencodeHost = (value: string | undefined) => {
-  if (!value || !URL.canParse(value)) return false
-  const url = new URL(value)
-  if (url.protocol !== "https:") return false
-  const host = url.hostname.toLowerCase()
-  return host === "opencode.ai" || host.endsWith(".opencode.ai")
-}
+const isOpencodeHost = (_value: string | undefined) => false
 
 const defaultEncoding = (
   resolved: RuntimeInfo,

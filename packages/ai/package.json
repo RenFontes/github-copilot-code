@@ -188,7 +188,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anomalyco/opencode.git",
+    "url": "git+https://github.com/RenFontes/github-copilot-code.git",
     "directory": "packages/ai"
   }
 }

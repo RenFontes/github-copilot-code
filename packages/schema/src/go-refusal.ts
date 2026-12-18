@@ -62,13 +62,9 @@ export function decode(body: string | undefined) {
   }
 }
 
-// Any provider can send an error body, so only an action that opens OpenCode Console is offered.
-function consoleAction(action: Action | undefined) {
-  const url = action && URL.parse(action.url)
-  if (!url || url.protocol !== "https:" || url.username !== "" || url.password !== "") return undefined
-  return url.hostname === "opencode.ai" || url.hostname.endsWith(".opencode.ai")
-    ? { ...action, url: url.href }
-    : undefined
+// OpenCode Console actions are never offered: GitHub Copilot Code has no Console integration.
+function consoleAction(_action: Action | undefined): Action | undefined {
+  return undefined
 }
 
 export type Info = NonNullable<ReturnType<typeof decode>>
@@ -80,9 +76,7 @@ export function planName(product: string | undefined) {
   return "Go"
 }
 
-/** The workspace's Go page in OpenCode Console, or Console's own Go page when the refusal names no workspace. */
-export function goPage(workspace: string | undefined) {
-  return workspace
-    ? `https://opencode.ai/console/${encodeURIComponent(workspace)}/go`
-    : "https://opencode.ai/console/go"
+/** Go is not offered by GitHub Copilot Code; link to the fork repository instead of OpenCode Console. */
+export function goPage(_workspace: string | undefined) {
+  return "https://github.com/RenFontes/github-copilot-code"
 }

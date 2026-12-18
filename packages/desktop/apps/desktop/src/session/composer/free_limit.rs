@@ -20,7 +20,7 @@ use session_view::composer::{RADIUS, composer_fill, submit_surface};
 use crate::servers::runtime::same_peer_key;
 use crate::{App, Route};
 
-const GO_URL: &str = "https://opencode.ai/go";
+const GO_URL: &str = "https://github.com/RenFontes/github-copilot-code";
 /// `MAX_RETRY_AFTER_MS` (`usage-exceeded-dialogs.tsx:21`): 45 days.
 const MAX_RETRY_AFTER_MS: i64 = 45 * 86_400_000;
 

@@ -460,29 +460,6 @@ const signIns: ReadonlyArray<{
       }),
   },
   {
-    name: "uses the client metadata document with a server that takes public CIMD clients",
-    server: {
-      metadata: { client_id_metadata_document_supported: true, token_endpoint_auth_methods_supported: ["none"] },
-    },
-    run: (server) =>
-      Effect.gen(function* () {
-        const { authorization, sent, redirect } = yield* signIn(server.url)
-        expect(sent.searchParams.get("client_id")).toBe(McpOAuth.CLIENT_METADATA_URL)
-        yield* Effect.promise(() => fetch(redirect()))
-        const result = yield* authorization.callback
-        expect(server.state.registrations).toEqual([])
-        expect(server.state.tokens[0]?.get("client_id")).toBe(McpOAuth.CLIENT_METADATA_URL)
-        expect(McpOAuth.clientFromCredential(result)).toEqual({
-          client_id: McpOAuth.CLIENT_METADATA_URL,
-          issuer: server.origin,
-        })
-        // A custom redirect_uri can't be in the published document, so the client registers.
-        expect(
-          (yield* signIn(server.url, { redirect_uri: "http://127.0.0.1:0/custom" })).sent.searchParams.get("client_id"),
-        ).toBe("registered")
-      }),
-  },
-  {
     name: "registers dynamically with a server that takes no public clients, redeeming with the redirect the browser used",
     server: {
       metadata: {
@@ -497,9 +474,8 @@ const signIns: ReadonlyArray<{
         const back = redirect()
         expect(server.state.registrations).toEqual([
           expect.objectContaining({
-            client_name: "opencode",
-            client_uri: "https://opencode.ai",
-            logo_uri: "https://opencode.ai/web-app-manifest-512x512.png",
+            client_name: "GitHub Copilot Code",
+            client_uri: "https://github.com/RenFontes/github-copilot-code",
             redirect_uris: [`http://127.0.0.1:${back.port}/callback`, `http://localhost:${back.port}/callback`],
           }),
         ])

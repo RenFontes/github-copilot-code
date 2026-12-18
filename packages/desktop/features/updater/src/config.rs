@@ -8,7 +8,7 @@ use rune_update::config::{
     DEFAULT_CHECK_INTERVAL, DEFAULT_INITIAL_DELAY, DEFAULT_MANIFEST_TIMEOUT,
     UpdaterConfig as RuneUpdaterConfig,
 };
-const DEFAULT_SERVICE_URL: &str = "https://opencode.ai/update";
+const DEFAULT_SERVICE_URL: &str = "https://github.com/RenFontes/github-copilot-code";
 use rune_update::feed::{AnomalyFeed, AnomalyProtocol, Feed, allowed_update_url, is_loopback_http};
 use rune_update::hooks::{ExternalOpen, ProfileLease, UpdateHooks};
 use rune_update::model::BuildChannel;
@@ -180,12 +180,9 @@ fn is_unified_service(service_base: &str) -> bool {
         .strip_prefix('[')
         .and_then(|s| s.split_once(']').map(|(h, _)| h))
         .unwrap_or_else(|| authority.split(':').next().unwrap_or_default());
-    let is_opencode_host = host.eq_ignore_ascii_case("opencode.ai")
-        || (host.len() > ".opencode.ai".len()
-            && host.as_bytes()[host.len() - ".opencode.ai".len()..]
-                .eq_ignore_ascii_case(b".opencode.ai"));
+    let _ = host;
     let trimmed_path = path.trim_end_matches('/');
-    is_opencode_host || trimmed_path.ends_with("/update") || trimmed_path.ends_with("/api")
+    trimmed_path.ends_with("/update") || trimmed_path.ends_with("/api")
 }
 
 fn effective_build_channel() -> &'static str {

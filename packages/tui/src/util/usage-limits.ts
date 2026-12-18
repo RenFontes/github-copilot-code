@@ -135,9 +135,8 @@ export function goLimitName(error: { readonly response?: { readonly body: string
 }
 
 /** The OpenCode Console Go page for the workspace a Go usage limit names, where it can turn on Extra Usage. */
-export function goLimitLink(error: { readonly response?: { readonly body: string } } | undefined) {
-  const workspace = /"workspace"\s*:\s*"((?:org|wrk)_[\w-]+)"/.exec(error?.response?.body ?? "")?.[1]
-  return workspace ? `https://opencode.ai/console/${workspace}/go` : "https://opencode.ai/console"
+export function goLimitLink(_error: { readonly response?: { readonly body: string } } | undefined) {
+  return "https://github.com/RenFontes/github-copilot-code"
 }
 
 /**
