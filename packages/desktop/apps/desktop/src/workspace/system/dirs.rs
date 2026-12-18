@@ -30,8 +30,10 @@ use rune::dirs::AppDirs;
 
 use crate::App;
 
-const APP_ID: &str = "rune-opencode";
-const DEBUG_APP_ID: &str = "rune-opencode.debug";
+// GitHub Copilot Code is its own app: it keeps its data, cache, state and single-instance
+// identity apart from the upstream OpenCode desktop app.
+const APP_ID: &str = "github-copilot-code";
+const DEBUG_APP_ID: &str = "github-copilot-code.debug";
 
 /// The app's folders, for code that removes them (`install`).
 pub(crate) fn app() -> Option<&'static AppDirs> {
@@ -98,7 +100,7 @@ pub fn cache() -> Option<PathBuf> {
 pub fn logs() -> Option<PathBuf> {
     let app = app()?;
     #[cfg(target_os = "macos")]
-    let logs = app.sibling(&format!("opencode-rune{}", app.id().strip_prefix(APP_ID).unwrap_or_default())).logs().to_owned();
+    let logs = app.sibling(&format!("github-copilot-code{}", app.id().strip_prefix(APP_ID).unwrap_or_default())).logs().to_owned();
     #[cfg(not(target_os = "macos"))]
     let logs = app.logs().to_owned();
     Some(logs)
@@ -136,17 +138,30 @@ pub fn updates() -> Option<PathBuf> {
 ///   to production (`ai.opencode.desktop`) only when Dev is confirmed absent (also matches
 ///   `perf/launch.bench.ts`, which places its fixture under `config/ai.opencode.desktop`).
 pub fn official() -> Vec<PathBuf> {
-    let Some(app) = app() else { return Vec::new() };
-    let names: &[&str] = if app.is_rooted() || cfg!(debug_assertions) {
-        &["ai.opencode.desktop.dev", "ai.opencode.desktop"]
-    } else {
-        match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-            Some("stable") => &["ai.opencode.desktop"],
-            Some("beta") => &["ai.opencode.desktop.beta"],
-            _ => &["ai.opencode.desktop.dev", "ai.opencode.desktop"],
-        }
-    };
-    names.iter().map(|n| app.sibling(n).config().to_owned()).collect()
+    // GitHub Copilot Code does not import tabs, cookies or settings from the upstream OpenCode app.
+    Vec::new()
+}
+
+/// XDG roots for the CLI server spawned by this app. Keeping them under this app's own folders
+/// keeps its database, config, credentials and service registration apart from the upstream
+/// `opencode` CLI and desktop app, so both can run at the same time.
+#[derive(Clone, Debug)]
+pub struct Cli {
+    pub data: PathBuf,
+    pub config: PathBuf,
+    pub cache: PathBuf,
+    pub state: PathBuf,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn cli() -> Option<Cli> {
+    let app = app()?;
+    Some(Cli {
+        data: app.data().join("cli").join("data"),
+        config: app.config().join("cli").join("config"),
+        cache: app.cache().join("cli").join("cache"),
+        state: app.state().join("cli").join("state"),
+    })
 }
 
 /// The browser and office engines' folders (installed versions, profiles, sockets), shared

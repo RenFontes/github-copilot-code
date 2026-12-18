@@ -92,13 +92,22 @@ fn apply_unix_shell_env(env: &mut BTreeMap<String, String>, shell_env: &BTreeMap
     }
 }
 
-fn apply_service_overrides(env: &mut BTreeMap<String, String>, isolated: bool) {
+fn apply_service_overrides(env: &mut BTreeMap<String, String>, _isolated: bool) {
     env.insert("OPENCODE_EXPERIMENTAL_ICON_DISCOVERY".into(), "true".into());
     env.insert("OPENCODE_EXPERIMENTAL_FILEWATCHER".into(), "true".into());
     env.insert("OPENCODE_CLIENT".into(), "desktop".into());
 
-    if isolated && let Some(data) = crate::dirs::data() {
-        env.insert("XDG_STATE_HOME".into(), data.to_string_lossy().into_owned());
+    // GitHub Copilot Code runs its own CLI server with its own database, config, credentials and
+    // service registration, separate from the upstream OpenCode CLI and desktop app.
+    if let Some(cli) = crate::dirs::cli() {
+        env.insert("XDG_DATA_HOME".into(), cli.data.to_string_lossy().into_owned());
+        env.insert("XDG_CONFIG_HOME".into(), cli.config.to_string_lossy().into_owned());
+        env.insert("XDG_CACHE_HOME".into(), cli.cache.to_string_lossy().into_owned());
+        env.insert("XDG_STATE_HOME".into(), cli.state.to_string_lossy().into_owned());
+        env.insert(
+            "OPENCODE_CONFIG_DIR".into(),
+            cli.config.join("opencode").to_string_lossy().into_owned(),
+        );
     }
 
     apply_loopback_no_proxy(env);

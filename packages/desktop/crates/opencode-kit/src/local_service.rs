@@ -73,8 +73,20 @@ pub fn registration_filename(var: impl Fn(&str) -> Option<OsString>) -> &'static
     SERVICE_FILE
 }
 
+/// State root the fork's desktop app configures the bundled CLI with. When set, clients look only
+/// under this root (and never fall back to an upstream OpenCode server on the default port).
+static STATE_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Points local service discovery at the fork's isolated CLI state directory.
+pub fn set_state_home(path: PathBuf) {
+    let _ = STATE_HOME.set(path);
+}
+
 /// The files to try, in order, from an environment lookup (see the module docs).
 fn candidate_paths(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
+    if let Some(state) = STATE_HOME.get() {
+        return vec![state.join("opencode").join(registration_filename(&var))];
+    }
     let set = |k: &str| var(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     let home = rune_core::dirs::home_from(&var);
     let xdg = |k: &str, fallback: &[&str]| set(k).or_else(|| Some(fallback.iter().fold(home.clone()?, |p, part| p.join(part))));
@@ -188,6 +200,11 @@ fn discover_with_service(default: &Server, explicit_env_url: bool, svc: Option<L
         && answers(candidate)
     {
         return (candidate.clone(), Some(true));
+    }
+    // With the fork's isolated state root, an unregistered launch waits for its own sidecar
+    // instead of probing a possible upstream OpenCode server on the default port.
+    if STATE_HOME.get().is_some() && reg.is_none() {
+        return (default.clone(), None);
     }
     let mut fallback = Server::new(DEFAULT_SERVER);
     if default.media_refs {

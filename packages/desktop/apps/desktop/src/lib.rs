@@ -591,6 +591,11 @@ pub fn run_native() {
     // read per page fault (a new build's first start, or memory pressure since the last one).
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     rune::handoff::ask_image_pages(dirs::cache().as_deref());
+    // Keep local-server discovery inside this fork's own isolated CLI state directory.
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(cli) = dirs::cli() {
+        opencode_kit::local_service::set_state_home(cli.state);
+    }
     // The app's state, read on its own thread beside the instance claim (`storage::start`). A
     // launch while the app runs hands its links (`deep_links`) to it and ends here.
     storage::start();
