@@ -27,11 +27,13 @@ if (-not $BuildRoot) {
 if (-not $OutDir) { $OutDir = Join-Path $BuildRoot $version }
 $cargoTarget = Join-Path $BuildRoot "cargo-target"
 $env:CARGO_TARGET_DIR = $cargoTarget
-$cargoHome = Join-Path $BuildRoot "cargo-home"
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $BuildRoot "cargo-home" }
 if (-not $env:CARGO_HOME) {
     New-Item -ItemType Directory -Force -Path $cargoHome | Out-Null
     $env:CARGO_HOME = $cargoHome
 }
+$cargoBin = Join-Path $cargoHome "bin"
+if (Test-Path $cargoBin) { $env:PATH = "$cargoBin;$env:PATH" }
 $artifacts = Join-Path $OutDir "artifacts"
 $portableDir = Join-Path $OutDir "portable"
 $stage = Join-Path (Join-Path $OutDir "pkg") "stage"
