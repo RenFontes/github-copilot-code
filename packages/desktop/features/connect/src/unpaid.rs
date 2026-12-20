@@ -1,8 +1,8 @@
 //! Unpaid free-model picker (`packages/app/src/providers/models/unpaid.tsx`, `#64927`).
 //!
 //! Shown instead of the full model dialog when the user has no paid provider connected: lists
-//! available free models (if any) above a card grid of providers and a link to view all
-//! providers in the Connect dialog. GitHub Copilot Code only offers GitHub Copilot.
+//! available free models (if any) above a card grid of providers. GitHub Copilot Code only
+//! offers GitHub Copilot.
 
 use opencode_i18n::t;
 use opencode_kit::model::Model;
@@ -29,7 +29,6 @@ const FEATURED: [(&str, &str); 1] = [("github-copilot", "GitHub Copilot")];
 enum Target {
     Model { provider: String, id: String },
     Provider(String),
-    AllProviders,
 }
 
 /// Strips trailing `(free)` / `free` suffix (`unpaid.tsx:21`).
@@ -79,7 +78,6 @@ fn targets(host: &dyn ConnectHost) -> Vec<Target> {
     for (id, _) in featured_providers(host) {
         out.push(Target::Provider(id));
     }
-    out.push(Target::AllProviders);
     out
 }
 
@@ -114,7 +112,6 @@ fn activate(host: &mut dyn ConnectHost, target: Target, tx: &mut Tx) {
             close(host, tx);
         }
         Target::Provider(id) => crate::open(host, Some(&id), false, tx),
-        Target::AllProviders => crate::open(host, None, false, tx),
     }
 }
 
@@ -162,7 +159,6 @@ struct DialogHooks<'a> {
     close_btn: &'a dyn Fn(El) -> El,
     model_row: &'a dyn Fn(El, String, String) -> El,
     provider_card: &'a dyn Fn(El, String) -> El,
-    more_btn: &'a dyn Fn(El) -> El,
     scroll: &'a dyn Fn(El, El) -> El,
     modal: &'a dyn Fn(El) -> El,
 }
@@ -323,32 +319,6 @@ fn dialog_inner(s: &dyn ConnectHost, p: &Pal, win: [f32; 2], hooks: &DialogHooks
         }
     }
 
-    let more_idx = card_index_base + providers.len();
-    let more_btn = (hooks.more_btn)(
-        row()
-            .key("unpaid-view-more-providers")
-            .role("button")
-            .label_static(t!("dialog.model.unpaid.viewMoreProviders"))
-            .w_full()
-            .h(32.0)
-            .px(12.0)
-            .center_y()
-            .radius(6.0)
-            .fill(if active == Some(more_idx) {
-                p.hover
-            } else {
-                Color::TRANSPARENT
-            })
-            .hover(p.hover)
-            .press(p.pressed)
-            .focus_inset(p)
-            .child(
-                text(t!("dialog.model.unpaid.viewMoreProviders"))
-                    .font(BODY)
-                    .color(p.muted),
-            ),
-    );
-
     let add_more = col()
         .key("unpaid-add-more")
         .w_full()
@@ -365,7 +335,7 @@ fn dialog_inner(s: &dyn ConnectHost, p: &Pal, win: [f32; 2], hooks: &DialogHooks
                     .color(p.muted),
             ),
         )
-        .child(grid.child(more_btn));
+        .child(grid);
 
     let body_content = col()
         .w_full()
@@ -420,7 +390,6 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
     let provider_card = |card: El, pick_id: String| {
         card.on_press(move |s: &mut H, tx: &mut Tx| crate::open(s, Some(&pick_id), false, tx))
     };
-    let more_btn = |btn: El| btn.on_press(|s: &mut H, tx: &mut Tx| crate::open(s, None, false, tx));
     let scroll = |outer: El, inner: El| {
         opencode_ui::scroller::scroller("unpaid-models-scroll").build::<H>(p, outer, inner)
     };
@@ -433,7 +402,6 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
             close_btn: &close_btn,
             model_row: &model_row,
             provider_card: &provider_card,
-            more_btn: &more_btn,
             scroll: &scroll,
             modal: &modal,
         },

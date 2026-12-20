@@ -598,12 +598,7 @@ fn open_settings_inner(
     if !was_open {
         host.on_overlay_opened(OVERLAY_ID, return_focus);
     }
-    let about = page == pages::Page::About;
     pages::show_page(host, page);
-    if about {
-        let now = host.clock();
-        host.settings_pages_mut().wordmark.activate(true, now);
-    }
 }
 
 /// Closes Settings, clears search / capture / focus, and notifies `OverlayStack` (no-op in a Settings window).
@@ -612,10 +607,8 @@ pub fn close_settings(host: &mut dyn SettingsHost) {
     let was_open = host.settings_open();
     host.set_settings_open(false);
     search::clear(host);
-    let now = host.clock();
     {
         let p = host.settings_pages_mut();
-        p.wordmark.activate(false, now);
         p.shortcuts.capture = pages::shortcuts::Capture::Idle;
         p.models_reveal = pages::models::Reveal::Idle;
         p.console_expanded = false;
@@ -706,7 +699,7 @@ pub fn toggle_settings(host: &mut dyn SettingsHost, tx: &mut Tx) {
 }
 
 /// Runs every Settings per-frame poll in one call (search reveal, server retry, worktree delete,
-/// project blur-save, About wordmark scramble, and Projects inline rename blur).
+/// project blur-save, web notices loading, and Projects inline rename blur).
 pub fn poll(host: &mut dyn SettingsHost, now: f64, tx: &mut Tx) -> bool {
     let mut changed = false;
     changed |= search::poll(host, tx);

@@ -1,6 +1,6 @@
 //! Settings › Providers (`settings/providers/providers.tsx`): the providers the server runs, each
 //! with how it connects (API key, account, environment, config) and its accounts or Disconnect,
-//! then the popular providers to connect and Show more providers, which opens the connect list.
+//! then the popular providers to connect.
 
 use opencode_i18n::t;
 use opencode_kit::integration::{ConnectionStatus, Integration};
@@ -8,7 +8,7 @@ use opencode_ui::focus::FocusExt;
 use opencode_ui::popup::{self, Item, Menu as PopupMenu, MenuButton as _, PopupHost};
 use opencode_ui::widgets::{self, DialogSize, Fit, badge, button, dialog_window, sized_modal};
 use rune::machine::Effects;
-use rune::{Align, Color, Cursor, Cx, El, Key, KeyEvent, Link, LinkPaint, TextEdit, TextStyle, Tx, col, el, icon, row, spacer, text};
+use rune::{Align, Color, Cursor, Cx, El, Key, KeyEvent, TextEdit, TextStyle, Tx, col, el, icon, row, spacer, text};
 use rune_kit::ButtonVariant;
 use rune_theme_opencode::icons as ic;
 use opencode_ui::palette::{Pal, kit};
@@ -240,18 +240,7 @@ fn collect_provider_lists<'a>(
 }
 
 #[inline(never)]
-fn view_all_face(p: &Pal) -> El {
-    let more_words = t!("dialog.provider.viewAll");
-    text(more_words).key("settings-providers-view-all").font(NAME).color(p.accent)
-        // Inside `.settings-section` (`gap: 16px`) plus `.settings-providers-view-all { margin-top: 20px }` (`settings.css`).
-        .mt(36.0)
-        .link(Link::new(0..more_words.len(), "more").role("button").label(more_words).hover(LinkPaint::new().color(p.accent_hover)))
-        // `.settings-providers-view-all`: the arrow on Desktop (`packages/desktop/src/renderer/styles.css:15`).
-        .cursor(rune::Cursor::Default)
-}
-
-#[inline(never)]
-fn providers_page_frame(p: &Pal, switcher: Option<El>, connected_rows: Vec<El>, popular_rows: Vec<El>, more: El) -> El {
+fn providers_page_frame(p: &Pal, switcher: Option<El>, connected_rows: Vec<El>, popular_rows: Vec<El>) -> El {
     let connected_list = if connected_rows.is_empty() {
         catalog(p, "connected-providers", vec![el().py(16.0).child(text(t!("settings.providers.connected.empty")).font(super::NAME_REGULAR).color(p.muted))])
     } else {
@@ -259,7 +248,7 @@ fn providers_page_frame(p: &Pal, switcher: Option<El>, connected_rows: Vec<El>, 
     };
     let body = col().key("settings-providers").w_full().gap(32.0).mt(8.0)
         .child(section(p, "connected-providers-section", Some(t!("settings.providers.section.connected")), connected_list))
-        .child(col().w_full().child(section(p, "popular-providers-section", Some(t!("settings.providers.section.popular")), catalog(p, "popular-providers", popular_rows))).child(more));
+        .child(section(p, "popular-providers-section", Some(t!("settings.providers.section.popular")), catalog(p, "popular-providers", popular_rows)));
     page(p, "settings-providers-page", header_with(p, t!("settings.providers.title"), t!("settings.providers.description"), switcher), body)
 }
 
@@ -274,8 +263,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
         _ => connected_row(s, p, pi, integration(pi)),
     }).collect();
     let popular_rows: Vec<El> = popular.iter().map(|(id, name)| popular_row::<H>(p, id, name)).collect();
-    let more = view_all_face(p).on_link(|s: &mut H, _: &str, tx: &mut Tx| open_connect_from_settings(s, None, tx));
-    providers_page_frame(p, super::servers::switcher(s, p), rows, popular_rows, more)
+    providers_page_frame(p, super::servers::switcher(s, p), rows, popular_rows)
 }
 
 fn toggle_console_providers(s: &mut dyn SettingsHost, tx: &mut Tx) {
