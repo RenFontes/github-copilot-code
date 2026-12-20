@@ -1,6 +1,8 @@
 name: release-windows
 
-# Builds the Windows desktop client and publishes the portable zip and installer exe on GitHub Releases.
+# Builds the Windows desktop client and publishes the portable zip, installer exe, Linux CLI assets
+# and checksums on GitHub Releases. The local release script runs on the Windows runner with the
+# bundled engine archives downloaded from the fork's engine-cache prerelease.
 on:
   push:
     tags:
@@ -51,120 +53,32 @@ jobs:
         working-directory: packages/desktop
         run: rustup toolchain install
 
-      - name: Run test gate
+      - name: Download bundled engine archives
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $cache = "$env:RUNNER_TEMP\gcc-build\engines-cache"
+          New-Item -ItemType Directory -Force -Path $cache | Out-Null
+          gh release download engine-cache --repo "$env:GITHUB_REPOSITORY" --pattern "browser-engine.tar.zst" --pattern "office-engine.tar.zst" --dir $cache
+          if ($LASTEXITCODE -ne 0) { throw "downloading engine archives failed" }
+
+      - name: Build and test Windows release
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
           $env:CARGO_HOME = Join-Path $env:USERPROFILE ".cargo"
-          ./script/test-windows-local.ps1 -SkipDebugBuild -BuildRoot "$env:RUNNER_TEMP\gcc-build"
-          if ($LASTEXITCODE -ne 0) { throw "test gate failed" }
-
-      - name: Build Windows CLI (fork)
-        working-directory: packages/cli
-        shell: pwsh
-        env:
-          OPENCODE_VERSION: ${{ steps.ver.outputs.version }}
-          OPENCODE_CHANNEL: latest
-          OPENCODE_TARGET: windows-x64-baseline
-        run: bun run build -- --skip-web-ui
-
-      - name: Build Windows desktop stage
-        working-directory: packages/desktop
-        shell: pwsh
-        env:
-          OPENCODE_VERSION: ${{ steps.ver.outputs.version }}
-          OPENCODE_RUNE_VERSION: ${{ steps.ver.outputs.version }}
-          OPENCODE_RUNE_BUILD_CHANNEL: stable
-          OPENCODE_RUNE_WINDOW_TITLE: GitHub Copilot Code
-          OPENCODE_RUNE_BUNDLE_ID: com.renfontes.github-copilot-code
-          OPENCODE_RUNE_URL_SCHEME: github-copilot-code
-          OPENCODE_RUNE_BUNDLE_CLI: "0"
-        run: |
-          $ErrorActionPreference = "Stop"
-          pwsh apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP\pkg" -Arch x64 -Profile release-thin -NoPgo -StageOnly
-          if ($LASTEXITCODE -ne 0) { throw "desktop packaging failed" }
-
-      - name: Assemble portable folder and archives
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $stage = "$env:RUNNER_TEMP\pkg\stage"
-          $artifacts = "$env:RUNNER_TEMP\artifacts"
-          New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
-
-          $cli = "packages/cli/dist/cli-windows-x64-baseline/bin/opencode.exe"
-          if (-not (Test-Path $cli)) { throw "Built CLI not found at $cli" }
-          Copy-Item $cli (Join-Path $stage "opencode-cli.exe")
-          Set-Content -Path (Join-Path $stage "opencode-cli.version") -Value $env:VERSION -Encoding ascii
-
-          $portableDir = "$env:RUNNER_TEMP\portable"
-          Remove-Item -Recurse -Force $portableDir -ErrorAction SilentlyContinue
-          Copy-Item $stage $portableDir -Recurse
-          Rename-Item (Join-Path $portableDir "opencode-desktop.exe") "github-copilot-code-desktop.exe"
-          Rename-Item (Join-Path $portableDir "opencode-desktop.dll") "github-copilot-code-desktop.dll"
-          Rename-Item (Join-Path $portableDir "opencode-cli.exe") "github-copilot-code-cli.exe"
-          Rename-Item (Join-Path $portableDir "opencode-cli.version") "github-copilot-code-cli.version"
-
-          $readme = @"
-          GitHub Copilot Code $env:VERSION (Windows x64, portable)
-          ========================================================
-          1. Extract this folder anywhere you like.
-          2. Run github-copilot-code-desktop.exe.
-          No installation is required.
-
-          This fork only supports GitHub Copilot provider subscriptions.
-          On first launch, sign in with GitHub Copilot in the Connect dialog.
-          "@
-          $readme | Set-Content -Path (Join-Path $portableDir "README-PORTABLE.txt") -Encoding utf8
-
-          $portable = Join-Path $artifacts "GitHub-Copilot-Code-$env:VERSION-win-x64-portable.zip"
-          if (Test-Path $portable) { Remove-Item $portable -Force }
-          Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath $portable
-
-          $payload = Join-Path $artifacts "payload.tar.zst"
-          if (Test-Path $payload) { Remove-Item $payload -Force }
-          $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
-          & "$env:SystemRoot\System32\tar.exe" --format paxr --zstd --options "zstd:compression-level=19,zstd:threads=0" -cf $payload -C $stage -- @entries
-          if ($LASTEXITCODE -ne 0) { throw "creating payload.tar.zst failed" }
-
-      - name: Build installer exe
-        working-directory: packages/desktop
-        shell: pwsh
-        env:
-          OPENCODE_VERSION: ${{ steps.ver.outputs.version }}
-          OPENCODE_RUNE_VERSION: ${{ steps.ver.outputs.version }}
-          OPENCODE_RUNE_BUILD_CHANNEL: stable
-          OPENCODE_RUNE_WINDOW_TITLE: GitHub Copilot Code
-          OPENCODE_RUNE_BUNDLE_ID: com.renfontes.github-copilot-code
-          OPENCODE_RUNE_URL_SCHEME: github-copilot-code
-        run: |
-          $ErrorActionPreference = "Stop"
-          $payload = "$env:RUNNER_TEMP\artifacts\payload.tar.zst"
-          pwsh apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP\setup" -Arch x64 -Profile release-thin -NoPgo -Payload $payload
-          if ($LASTEXITCODE -ne 0) { throw "installer packaging failed" }
-          $version = "${{ steps.ver.outputs.version }}"
-          Copy-Item "$env:RUNNER_TEMP\setup\OpenCode-Rune-$version-windows-x64-setup.exe" "$env:RUNNER_TEMP\artifacts\GitHub-Copilot-Code-$version-win-x64-setup.exe" -Force
-
-      - name: Checksums
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          $artifacts = "$env:RUNNER_TEMP\artifacts"
-          Remove-Item (Join-Path $artifacts "payload.tar.zst") -Force -ErrorAction SilentlyContinue
-          $lines = Get-ChildItem $artifacts -File | Where-Object Name -ne "SHA256SUMS.txt" | Sort-Object Name | ForEach-Object {
-            "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLowerInvariant(), $_.Name
-          }
-          $lines | Set-Content (Join-Path $artifacts "SHA256SUMS.txt") -Encoding ascii
-          Get-ChildItem $artifacts | Format-Table Name, Length
+          ./script/release-windows-local.ps1 -Version "$env:VERSION" -BuildRoot "$env:RUNNER_TEMP\gcc-build" -OutDir "$env:RUNNER_TEMP\release" -SkipDebugBuild -NoUpload
+          if ($LASTEXITCODE -ne 0) { throw "Windows release build failed" }
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: GitHub-Copilot-Code-${{ steps.ver.outputs.version }}-win-x64
-          path: ${{ runner.temp }}/artifacts/*
+          path: ${{ runner.temp }}/release/artifacts/*
           retention-days: 14
 
       - name: Publish GitHub Release
@@ -175,7 +89,7 @@ jobs:
           TAG: v${{ steps.ver.outputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
-          $artifacts = "$env:RUNNER_TEMP\artifacts"
+          $artifacts = "$env:RUNNER_TEMP\release\artifacts"
           $files = @(Get-ChildItem $artifacts -File | ForEach-Object FullName)
           gh release view $env:TAG --repo "$env:GITHUB_REPOSITORY" *> $null
           if ($LASTEXITCODE -eq 0) {
@@ -188,8 +102,11 @@ jobs:
 
           ## Downloads
           - **Installer:** ``GitHub-Copilot-Code-$env:VERSION-win-x64-setup.exe``
-          - **Portable (no install):** ``GitHub-Copilot-Code-$env:VERSION-win-x64-portable.zip`` — extract anywhere and run ``opencode-desktop.exe``.
+          - **Portable (no install):** ``GitHub-Copilot-Code-$env:VERSION-win-x64-portable.zip`` — extract anywhere and run ``github-copilot-code-desktop.exe``.
+          - ``github-copilot-code-cli-linux-x64-baseline.tgz`` and ``github-copilot-code-cli-linux-arm64.tgz``: Linux CLI assets used by the WSL and SSH plugins.
           - ``SHA256SUMS.txt`` for checksums.
+
+          The Windows downloads bundle both the browser engine (CEF) and Office viewer engine.
           "@
           $notes | Set-Content -Path "$env:RUNNER_TEMP\release-notes.md" -Encoding utf8
           gh release create $env:TAG $files --repo "$env:GITHUB_REPOSITORY" --title "GitHub Copilot Code $env:VERSION" --notes-file "$env:RUNNER_TEMP\release-notes.md" --target "$env:GITHUB_SHA"

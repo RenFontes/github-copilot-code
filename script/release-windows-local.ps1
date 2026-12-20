@@ -14,7 +14,8 @@ param(
     [switch]$NoUpload,
     [switch]$SkipCli,
     [switch]$SkipDesktop,
-    [switch]$SkipLinuxCli
+    [switch]$SkipLinuxCli,
+    [switch]$SkipDebugBuild
 )
 
 $ErrorActionPreference = "Stop"
@@ -57,7 +58,9 @@ if (-not $NoUpload -and -not (Get-Command gh -ErrorAction SilentlyContinue)) { t
 
 if (-not $SkipCli -or -not $SkipDesktop) {
     Write-Host "`n[0/5] Running unit tests and debug desktop launch smoke test..."
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "script\test-windows-local.ps1") -BuildRoot $BuildRoot
+    $testArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $root "script\test-windows-local.ps1"), "-BuildRoot", $BuildRoot)
+    if ($SkipDebugBuild) { $testArgs += "-SkipDebugBuild" }
+    & powershell @testArgs
     if ($LASTEXITCODE -ne 0) { throw "Windows local test gate failed" }
 }
 
