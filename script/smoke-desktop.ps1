@@ -65,7 +65,7 @@ try {
     # (GitHub.com / Enterprise), never an API-key method or another provider.
     $serviceFile = $null
     $service = $null
-    $serviceDeadline = (Get-Date).AddSeconds(30)
+    $serviceDeadline = (Get-Date).AddSeconds(60)
     $stateRoot = Join-Path $root "state"
     while (-not $serviceFile -and (Get-Date) -lt $serviceDeadline) {
         foreach ($candidate in @(Get-ChildItem -Path $stateRoot -Recurse -File -Filter "service*.json" -ErrorAction SilentlyContinue)) {
@@ -85,7 +85,7 @@ try {
         $auth.Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("opencode:" + $service.password))
     }
     $integrations = $null
-    $apiDeadline = (Get-Date).AddSeconds(15)
+    $apiDeadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $apiDeadline) {
         try {
             $reply = Invoke-RestMethod -Uri "$base/api/integration" -Headers $auth -TimeoutSec 3

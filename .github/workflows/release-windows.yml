@@ -51,6 +51,14 @@ jobs:
         working-directory: packages/desktop
         run: rustup toolchain install
 
+      - name: Run test gate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:CARGO_HOME = Join-Path $env:USERPROFILE ".cargo"
+          ./script/test-windows-local.ps1 -SkipDebugBuild -BuildRoot "$env:RUNNER_TEMP\gcc-build"
+          if ($LASTEXITCODE -ne 0) { throw "test gate failed" }
+
       - name: Build Windows CLI (fork)
         working-directory: packages/cli
         shell: pwsh

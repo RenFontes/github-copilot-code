@@ -5,7 +5,9 @@
 param(
     [string]$BuildRoot = "",
     [switch]$SkipUnit,
-    [switch]$SkipDebugBuild
+    [switch]$SkipRustUnit,
+    [switch]$SkipDebugBuild,
+    [switch]$SkipSmoke
 )
 
 $ErrorActionPreference = "Stop"
@@ -54,7 +56,7 @@ if (-not $SkipUnit) {
     } finally { Pop-Location }
 }
 
-if (-not $SkipDebugBuild) {
+if (-not $SkipRustUnit) {
     Write-Host "== Desktop Rust unit tests =="
     Push-Location (Join-Path $root "packages\desktop")
     try {
@@ -63,6 +65,7 @@ if (-not $SkipDebugBuild) {
     } finally { Pop-Location }
 }
 
+$debugExe = Join-Path $cargoTarget "debug\opencode-desktop.exe"
 if (-not $SkipDebugBuild) {
     Write-Host "== Debug desktop build =="
     Push-Location (Join-Path $root "packages\desktop")
@@ -70,7 +73,8 @@ if (-not $SkipDebugBuild) {
         & cargo build -p opencode-desktop --bin opencode-desktop
         if ($LASTEXITCODE -ne 0) { throw "Debug desktop build failed" }
     } finally { Pop-Location }
-    $debugExe = Join-Path $cargoTarget "debug\opencode-desktop.exe"
+}
+if (-not $SkipDebugBuild -and -not $SkipSmoke) {
     if (-not (Test-Path $debugExe)) { throw "Debug desktop executable not found at $debugExe" }
     Write-Host "== Debug desktop launch smoke test =="
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "script\smoke-desktop.ps1") -Exe $debugExe -CliDev (Join-Path $root "packages\cli")

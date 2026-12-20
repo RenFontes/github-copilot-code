@@ -1,0 +1,43 @@
+name: test-windows
+
+# Runs the fork's Windows unit-test gate on pushes and pull requests without building release artifacts.
+on:
+  push:
+    branches:
+      - dev
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up Bun and dependencies
+        uses: ./.github/actions/setup-bun
+        with:
+          bun-version: "1.4.4"
+          cache: "false"
+
+      - name: Install Rust toolchain
+        working-directory: packages/desktop
+        run: rustup toolchain install
+
+      - name: Run Windows unit tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:CARGO_HOME = Join-Path $env:USERPROFILE ".cargo"
+          ./script/test-windows-local.ps1 -SkipDebugBuild -BuildRoot "$env:RUNNER_TEMP\gcc-build"
+          if ($LASTEXITCODE -ne 0) { throw "Windows unit tests failed" }
